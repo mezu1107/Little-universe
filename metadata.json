@@ -1,0 +1,6 @@
+{
+  "name": "Our Little Universe",
+  "description": "A cinematic New Year 2027 love-story film experience created for Ashu, with a private admin studio, dynamic media library, timeline editor, and publishing system.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

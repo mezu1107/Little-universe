@@ -1,0 +1,151 @@
+@import "tailwindcss";
+
+@theme {
+  --font-serif: "Cormorant Garamond", Georgia, Cambria, serif;
+  --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  --font-hand: "Caveat", cursive;
+
+  --color-midnight: #08050d;
+  --color-plum-deep: #130b1f;
+  --color-plum: #1d122d;
+  --color-plum-soft: #2a1c3f;
+  --color-lavender: #c7b4e8;
+  --color-violet-glow: #8b68c7;
+  --color-rose-accent: #e598aa;
+  --color-champagne: #d8b46e;
+  --color-champagne-soft: #ecd6a8;
+  --color-cream: #f7f0e3;
+  --color-ink-cream: #2b212e;
+  --color-soft-white: #f7f3f9;
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    min-height: 100%;
+    background-color: #08050d;
+    color: #f7f3f9;
+    font-family: var(--font-sans);
+  }
+
+  button,
+  a,
+  [role="button"] {
+    cursor: pointer;
+  }
+
+  :focus-visible {
+    outline: 2px solid #d8b46e;
+    outline-offset: 2px;
+  }
+}
+
+.font-display-serif {
+  font-family: var(--font-serif);
+}
+
+.font-letter-hand {
+  font-family: var(--font-hand);
+}
+
+.tabular-nums-clean {
+  font-variant-numeric: tabular-nums;
+}
+
+.cinema-grain {
+  background-image: radial-gradient(rgba(255, 255, 255, 0.04) 1px, transparent 0);
+  background-size: 28px 28px;
+}
+
+/* Custom subtle scrollbars for admin studio & filmstrip */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(199, 180, 232, 0.22);
+  border-radius: 999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(216, 180, 110, 0.4);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* 3D envelope perspective helpers */
+.envelope-stage {
+  perspective: 1200px;
+}
+
+.envelope-flap {
+  transform-origin: top center;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+@keyframes subtleFloat {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-6px);
+  }
+}
+
+.animate-subtle-float {
+  animation: subtleFloat 6s ease-in-out infinite;
+}
+
+@keyframes starTwinkle {
+  0%, 100% {
+    opacity: 0.35;
+    transform: scale(0.92);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.12);
+  }
+}
+
+.animate-star-twinkle {
+  animation: starTwinkle 4s ease-in-out infinite;
+}
+
+/* Subtle horizontal shimmer for empty media placeholders */
+@keyframes slotShimmer {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+.slot-shimmer::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(216, 180, 110, 0.08) 50%,
+    transparent 100%
+  );
+  animation: slotShimmer 3.8s ease-in-out infinite;
+}
