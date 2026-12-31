@@ -64,10 +64,10 @@ interface MagicBoxPageProps {
 
 const SECTIONS: Array<{ id: MagicSection; label: string; subtitle: string; icon: typeof Gift }> = [
   { id: 'reasons', label: '100 Reasons', subtitle: 'Revealed 10 at a time', icon: Heart },
-  { id: 'capsule', label: 'Time Capsule', subtitle: 'Sealed until 2027', icon: Lock },
-  { id: 'scratch', label: 'Scratch Card', subtitle: 'Hidden duaa under gold foil', icon: Sparkles },
+  { id: 'capsule', label: 'Time Capsule', subtitle: 'Tap & unlock with our date', icon: Lock },
+  { id: 'scratch', label: 'Scratch Cards', subtitle: '4 golden surprise cards', icon: Sparkles },
   { id: 'voice', label: 'Voice Note', subtitle: 'Midnight audio player', icon: Mic },
-  { id: 'quiz', label: 'Story Quiz', subtitle: 'Test our real dates', icon: HelpCircle },
+  { id: 'quiz', label: 'Story Quiz', subtitle: 'Full score surprise inside', icon: HelpCircle },
   { id: 'polaroids', label: 'Polaroids', subtitle: 'Swipeable photo stack', icon: Gift },
   { id: 'stars', label: 'ASHU Sky', subtitle: 'Constellation in the night', icon: Stars },
   { id: 'clocks', label: 'Two Cities', subtitle: 'Islamabad & Bahawalnagar', icon: Clock },
