@@ -7,6 +7,7 @@ import {
   createDefaultProject,
   createDefaultScenes,
 } from '../lib/defaultData.ts';
+import { DEFAULT_LOVE_REASONS } from '../lib/defaultReasons.ts';
 import {
   deleteLocalMediaBlob,
   isSafeMediaUrl,
@@ -1121,18 +1122,7 @@ const DEFAULT_BUCKET_LIST: BucketItemDoc[] = [
   { id: 'bl_sunrise', title: 'Watch a quiet sunrise side by side', category: 'Forever', completed: false, orderIndex: 5 },
 ];
 
-const DEFAULT_REASONS: LoveReasonDoc[] = [
-  { id: 'r_01', text: 'Because one conversation on 31 July 2023 turned into my favourite part of life.', orderIndex: 0 },
-  { id: 'r_02', text: 'Because you stayed patient through every difficult phase early on.', orderIndex: 1 },
-  { id: 'r_03', text: 'Because even miles apart between Islamabad and Bahawalnagar, you feel closest.', orderIndex: 2 },
-  { id: 'r_04', text: 'Because our late-night outings make time slow down completely.', orderIndex: 3 },
-  { id: 'r_05', text: 'Because going to Murree with you felt like stepping into a peaceful dream.', orderIndex: 4 },
-  { id: 'r_06', text: 'Because the day you came to Islamabad on 12 August 2026 lit up the whole city.', orderIndex: 5 },
-  { id: 'r_07', text: 'Because from our 1st meetup to our 7th, every hello still feels special.', orderIndex: 6 },
-  { id: 'r_08', text: 'Because you make ordinary moments worth keeping forever.', orderIndex: 7 },
-  { id: 'r_09', text: 'Because your quiet strength brings calm even on hard days.', orderIndex: 8 },
-  { id: 'r_10', text: 'Because I still want every New Year after 2027 right next to you.', orderIndex: 9 },
-];
+const DEFAULT_REASONS: LoveReasonDoc[] = DEFAULT_LOVE_REASONS;
 
 const DEFAULT_QUIZ: QuizQuestionDoc[] = [
   { id: 'q_01', question: 'When did our very first conversation begin?', options: ['18 April', '31 July 2023', '3 November 2025', '12 August 2026'], correctIndex: 1, rewardNote: '31 July 2023 — the day everything changed.', orderIndex: 0 },
@@ -1188,7 +1178,12 @@ export async function loadLoveReasons(): Promise<LoveReasonDoc[]> {
   }
   try {
     const raw = localStorage.getItem('olu_love_reasons_v1');
-    if (raw) return JSON.parse(raw) as LoveReasonDoc[];
+    if (raw) {
+      const saved = JSON.parse(raw) as LoveReasonDoc[];
+      const customOnly = saved.filter((item) => item.id.startsWith('reason_'));
+      if (saved.length >= DEFAULT_REASONS.length) return saved;
+      return [...DEFAULT_REASONS, ...customOnly];
+    }
   } catch { /* ignore */ }
   return DEFAULT_REASONS;
 }

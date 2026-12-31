@@ -5,104 +5,171 @@ import { soundEngine } from '../../lib/soundEngine.ts';
 import { addLoveReason, loadLoveReasons } from '../../services/universeService.ts';
 import type { LoveReasonDoc } from '../../types/universe.ts';
 
+const BATCH_SIZE = 10;
+
 export function LoveReasonsJar() {
   const [reasons, setReasons] = useState<LoveReasonDoc[]>([]);
-  const [picked, setPicked] = useState<LoveReasonDoc | null>(null);
-  const [shaking, setShaking] = useState(false);
+  const [visibleCount, setVisibleCount] = useState(BATCH_SIZE);
   const [newText, setNewText] = useState('');
   const [adding, setAdding] = useState(false);
-  const [seenIds, setSeenIds] = useState<string[]>([]);
 
   useEffect(() => {
-    void loadLoveReasons().then(setReasons);
+    void loadLoveReasons().then((loaded) => {
+      setReasons(loaded);
+      setVisibleCount(Math.min(BATCH_SIZE, loaded.length || BATCH_SIZE));
+    });
   }, []);
 
-  const drawNote = () => {
-    if (reasons.length === 0) return;
-    setShaking(true);
+  const total = reasons.length;
+  const shown = reasons.slice(0, visibleCount);
+  const remaining = Math.max(0, total - visibleCount);
+  const progressPct = total > 0 ? Math.min(100, Math.round((shown.length / total) * 100)) : 0;
+
+  const revealNextBatch = () => {
     soundEngine.unlock();
     soundEngine.playSparkle();
-    window.setTimeout(() => setShaking(false), 450);
-
-    const remaining = reasons.filter((r) => !seenIds.includes(r.id));
-    const pool = remaining.length > 0 ? remaining : reasons;
-    const chosen = pool[Math.floor(Math.random() * pool.length)];
-    setPicked(chosen);
-    setSeenIds((prev) => (remaining.length > 0 ? [...prev, chosen.id] : [chosen.id]));
+    setVisibleCount((prev) => Math.min(total, prev + BATCH_SIZE));
   };
 
   const handleAdd = async () => {
-    if (!newText.trim()) return;
+    const trimmed = newText.trim();
+    if (!trimmed) return;
     setAdding(true);
     try {
-      const added = await addLoveReason(newText);
-      setReasons((prev) => [...prev, added]);
+      const added = await addLoveReason(trimmed);
+      setReasons((prev) => {
+        const next = [...prev, added];
+        setVisibleCount((c) => Math.max(c, next.length));
+        return next;
+      });
       setNewText('');
-      setPicked(added);
+      soundEngine.unlock();
+      soundEngine.playChime();
     } finally {
       setAdding(false);
     }
   };
 
   return (
-    <div className="flex flex-col items-center gap-4">
-      <motion.button
-        type="button"
-        onClick={drawNote}
-        animate={shaking ? { rotate: [-6, 6, -5, 5, 0], scale: [1, 1.05, 1] } : { rotate: 0, scale: 1 }}
-        transition={{ duration: 0.4 }}
-        className="relative w-36 h-44 rounded-b-[2.2rem] rounded-t-xl border-2 border-[#d8b46e]/55 bg-gradient-to-b from-[#d8b46e]/14 via-[#e598aa]/10 to-[#c7b4e8]/18 flex flex-col items-center justify-center gap-2 shadow-[0_0_40px_rgba(216,180,110,0.2)] hover:border-[#ecd6a8] transition-colors"
-      >
-        <div className="w-20 h-4 -mt-8 rounded-t-md bg-[#d8b46e]/40 border border-[#ecd6a8]/50" />
-        <Sparkles className="w-7 h-7 text-[#ecd6a8]" />
-        <span className="font-display-serif text-lg text-[#fff9ee]">Tap the Jar</span>
-        <span className="text-[10px] text-[#c7b4e8]/75 tabular-nums-clean">
-          {reasons.length} reasons inside
-        </span>
-        {/* Floating tiny hearts inside jar */}
-        <Heart className="absolute bottom-5 left-5 w-3.5 h-3.5 text-[#e598aa]/70 fill-[#e598aa]/40" />
-        <Heart className="absolute bottom-8 right-6 w-3 h-3 text-[#ecd6a8]/70 fill-[#ecd6a8]/40" />
-        <Heart className="absolute top-12 right-5 w-2.5 h-2.5 text-[#c7b4e8]/70 fill-[#c7b4e8]/40" />
-      </motion.button>
-
-      <AnimatePresence mode="wait">
-        {picked ? (
-          <motion.div
-            key={picked.id}
-            initial={{ opacity: 0, y: 12, scale: 0.94 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: -8 }}
-            className="w-full rounded-2xl border border-[#e598aa]/35 bg-[#f7efe0] text-[#2b2029] p-4 text-center shadow-xl"
-          >
-            <p className="text-[10px] uppercase tracking-[0.2em] text-[#8f5d6b] mb-1">
-              One reason I love you
+    <div className="flex flex-col gap-5">
+      {/* Header summary & progress bar */}
+      <div className="rounded-2xl border border-[#d8b46e]/30 bg-gradient-to-br from-[#1b102d] to-[#11081d] p-5 flex flex-col gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <p className="text-[10.5px] uppercase tracking-[0.22em] text-[#d8b46e] inline-flex items-center gap-1.5">
+              <Heart className="w-3.5 h-3.5 fill-[#e598aa]/60 text-[#e598aa]" />
+              100 Reasons I Love You
             </p>
-            <p className="font-display-serif text-lg leading-snug">“{picked.text}”</p>
-          </motion.div>
-        ) : (
-          <p className="text-xs text-[#c7b4e8]/70 text-center">
-            Tap the glowing jar to pull out a note written for Ashu.
-          </p>
-        )}
-      </AnimatePresence>
+            <h3 className="font-display-serif text-2xl text-[#fff9ee] mt-0.5">
+              Revealed 10 at a time
+            </h3>
+          </div>
+          <span className="px-3 py-1 rounded-full border border-[#d8b46e]/35 bg-[#d8b46e]/12 text-xs text-[#ecd6a8] tabular-nums-clean">
+            {shown.length} / {total}
+          </span>
+        </div>
 
-      <div className="w-full flex gap-2 pt-2 border-t border-[#c7b4e8]/12">
+        <div className="h-2 w-full rounded-full bg-white/10 overflow-hidden">
+          <div
+            className="h-full rounded-full bg-gradient-to-r from-[#d8b46e] via-[#e598aa] to-[#c7b4e8] transition-all duration-300"
+            style={{ width: `${progressPct}%` }}
+          />
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          {remaining > 0 ? (
+            <button
+              type="button"
+              onClick={revealNextBatch}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#d8b46e] text-[#08050d] text-xs font-semibold hover:bg-[#ecd6a8] transition-colors"
+            >
+              <Sparkles className="w-3.5 h-3.5" />
+              Reveal Next {Math.min(BATCH_SIZE, remaining)}
+            </button>
+          ) : (
+            <span className="text-xs text-[#ecd6a8]/90 inline-flex items-center gap-1.5">
+              <Sparkles className="w-3.5 h-3.5" />
+              All {total} reasons revealed!
+            </span>
+          )}
+          {remaining > BATCH_SIZE && (
+            <button
+              type="button"
+              onClick={() => {
+                soundEngine.unlock();
+                soundEngine.playChime();
+                setVisibleCount(total);
+              }}
+              className="px-3.5 py-2 rounded-full border border-[#c7b4e8]/25 text-xs text-[#c7b4e8] hover:text-white hover:bg-white/5 transition-colors"
+            >
+              Show All ({total})
+            </button>
+          )}
+          {visibleCount > BATCH_SIZE && (
+            <button
+              type="button"
+              onClick={() => setVisibleCount(BATCH_SIZE)}
+              className="px-3 py-2 rounded-full text-xs text-[#c7b4e8]/70 hover:text-[#ecd6a8]"
+            >
+              Collapse to 10
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* Numbered cards revealed in batches of 10 */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+        <AnimatePresence initial={false}>
+          {shown.map((item, idx) => (
+            <motion.div
+              key={item.id}
+              initial={{ opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.25, delay: (idx % BATCH_SIZE) * 0.03 }}
+              className="rounded-2xl border border-[#c7b4e8]/18 bg-[#130b20]/90 p-4 flex items-start gap-3 hover:border-[#d8b46e]/40 transition-colors"
+            >
+              <span className="w-7 h-7 rounded-full bg-[#d8b46e]/16 border border-[#d8b46e]/35 text-[#ecd6a8] text-[11px] font-semibold flex items-center justify-center shrink-0 tabular-nums-clean">
+                {idx + 1}
+              </span>
+              <p className="text-sm text-[#f7f3f9]/92 leading-relaxed">{item.text}</p>
+            </motion.div>
+          ))}
+        </AnimatePresence>
+      </div>
+
+      {/* Bottom Reveal Next 10 button for effortless scrolling */}
+      {remaining > 0 && (
+        <div className="flex justify-center pt-1">
+          <button
+            type="button"
+            onClick={revealNextBatch}
+            className="inline-flex items-center gap-2 px-6 py-2.5 rounded-full bg-[#d8b46e] text-[#08050d] text-xs font-semibold hover:bg-[#ecd6a8] shadow-lg transition-colors"
+          >
+            <Sparkles className="w-3.5 h-3.5" />
+            Reveal Next {Math.min(BATCH_SIZE, remaining)} Reasons ({remaining} left)
+          </button>
+        </div>
+      )}
+
+      {/* Add new custom reason */}
+      <div className="flex flex-col sm:flex-row gap-2 pt-4 border-t border-[#c7b4e8]/14">
         <input
           type="text"
           value={newText}
           onChange={(e) => setNewText(e.target.value)}
-          placeholder="Add a new reason to the jar…"
+          placeholder="Add another reason for Ashu…"
           maxLength={200}
-          className="flex-1 px-3 py-2 rounded-xl bg-[#0a0612] border border-[#c7b4e8]/20 text-xs text-[#fff9ee] placeholder:text-[#c7b4e8]/45"
+          className="flex-1 px-3.5 py-2.5 rounded-xl bg-[#0a0612] border border-[#c7b4e8]/20 text-sm text-[#fff9ee] placeholder:text-[#c7b4e8]/45"
         />
         <button
           type="button"
           disabled={adding || !newText.trim()}
           onClick={() => void handleAdd()}
-          className="px-3 py-2 rounded-xl bg-[#d8b46e] text-[#08050d] text-xs font-semibold hover:bg-[#ecd6a8] disabled:opacity-50 inline-flex items-center gap-1"
+          className="px-4 py-2.5 rounded-xl bg-[#d8b46e] text-[#08050d] text-xs font-semibold hover:bg-[#ecd6a8] disabled:opacity-50 inline-flex items-center justify-center gap-1.5"
         >
           <Plus className="w-3.5 h-3.5" />
-          Add
+          Add Reason
         </button>
       </div>
     </div>

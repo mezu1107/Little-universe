@@ -7,7 +7,6 @@ import {
   Clapperboard,
   Gift,
   List,
-  Lock,
   Pause,
   Play,
   RotateCcw,
@@ -31,7 +30,6 @@ import {
 } from '../../lib/notifications.ts';
 import { soundEngine } from '../../lib/soundEngine.ts';
 import { loadNotifications } from '../../services/universeService.ts';
-import { MagicBoxModal } from '../magic/MagicBoxModal.tsx';
 import { SceneVisual } from '../scenes/SceneVisuals.tsx';
 import type {
   LoveNotificationDoc,
@@ -47,7 +45,7 @@ interface CinematicPlayerProps {
   isPreviewMode?: boolean;
   initialSceneId?: string;
   onExitPreview?: () => void;
-  onOpenAdmin: () => void;
+  onOpenMagic: () => void;
 }
 
 function getTransitionVariants(type: SceneDoc['transitionType'], reduced: boolean) {
@@ -91,7 +89,7 @@ export function CinematicPlayer({
   isPreviewMode = false,
   initialSceneId,
   onExitPreview,
-  onOpenAdmin,
+  onOpenMagic,
 }: CinematicPlayerProps) {
   const scenes = useMemo(
     () =>
@@ -134,7 +132,6 @@ export function CinematicPlayer({
   });
   const [autoAdvance, setAutoAdvance] = useState<boolean>(Boolean(data.autoAdvanceDefault));
   const [chaptersOpen, setChaptersOpen] = useState(false);
-  const [magicOpen, setMagicOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
   const [notifications, setNotifications] = useState<LoveNotificationDoc[]>([]);
   const [cinemaMode, setCinemaMode] = useState<boolean>(Boolean(data.filmGrainDefault));
@@ -355,17 +352,9 @@ export function CinematicPlayer({
     return (
       <div className="min-h-screen bg-[#08050d] text-[#f7f3f9] flex flex-col items-center justify-center p-6 text-center">
         <p className="font-display-serif text-4xl text-[#ecd6a8] mb-3">Our Little Universe</p>
-        <p className="text-sm text-[#c7b4e8]/75 max-w-sm leading-relaxed mb-8">
+        <p className="text-sm text-[#c7b4e8]/75 max-w-sm leading-relaxed">
           This story is currently paused while new memories are being arranged. Please check back soon.
         </p>
-        <button
-          type="button"
-          onClick={onOpenAdmin}
-          className="inline-flex items-center gap-2 text-xs text-[#c7b4e8]/60 hover:text-[#ecd6a8] transition-colors px-3 py-2"
-        >
-          <Lock className="w-3.5 h-3.5" />
-          Admin Studio
-        </button>
       </div>
     );
   }
@@ -373,14 +362,10 @@ export function CinematicPlayer({
   if (!activeScene) {
     return (
       <div className="min-h-screen bg-[#08050d] flex flex-col items-center justify-center p-6 text-center">
-        <p className="font-display-serif text-3xl text-[#ecd6a8] mb-4">No scenes enabled yet</p>
-        <button
-          type="button"
-          onClick={onOpenAdmin}
-          className="px-5 py-2.5 rounded-lg bg-[#d8b46e] text-[#08050d] text-sm font-semibold"
-        >
-          Open Admin Studio
-        </button>
+        <p className="font-display-serif text-3xl text-[#ecd6a8] mb-3">Our Little Universe</p>
+        <p className="text-sm text-[#c7b4e8]/75 max-w-sm leading-relaxed">
+          New chapters are being prepared right now. Please check back shortly.
+        </p>
       </div>
     );
   }
@@ -511,8 +496,8 @@ export function CinematicPlayer({
               <div className="flex items-center gap-1">
                 <button
                   type="button"
-                  onClick={() => setMagicOpen(true)}
-                  title="Magic Box (Quiz, Scratch Card, Jar, Bouquet & more)"
+                  onClick={onOpenMagic}
+                  title="Open Magic Box & Keepsakes Page"
                   className="p-1.5 rounded-md text-[#ecd6a8] hover:bg-[#d8b46e]/15 transition-colors"
                 >
                   <Gift className="w-3.5 h-3.5" />
@@ -555,16 +540,6 @@ export function CinematicPlayer({
                 >
                   <Video className="w-3.5 h-3.5" />
                 </button>
-                {!isPreviewMode && (
-                  <button
-                    type="button"
-                    onClick={onOpenAdmin}
-                    title="Private Admin Studio"
-                    className="p-1.5 rounded-md hover:text-[#ecd6a8] transition-colors"
-                  >
-                    <Lock className="w-3.5 h-3.5" />
-                  </button>
-                )}
               </div>
             </div>
             {recordError && (
@@ -586,24 +561,14 @@ export function CinematicPlayer({
             >
               <div className="w-full flex items-center justify-between">
                 <PWAInstallButton compact />
-                <div className="flex items-center gap-1 ml-auto">
-                  <button
-                    type="button"
-                    onClick={() => setMagicOpen(true)}
-                    className="inline-flex items-center gap-1 text-[11px] text-[#ecd6a8] hover:text-white px-2.5 py-1.5"
-                  >
-                    <Gift className="w-3 h-3" />
-                    Magic Box
-                  </button>
-                  <button
-                    type="button"
-                    onClick={onOpenAdmin}
-                    className="inline-flex items-center gap-1.5 text-[11px] text-[#c7b4e8]/60 hover:text-[#ecd6a8] transition-colors px-2.5 py-1.5"
-                  >
-                    <Lock className="w-3 h-3" />
-                    Studio
-                  </button>
-                </div>
+                <button
+                  type="button"
+                  onClick={onOpenMagic}
+                  className="ml-auto inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-[#d8b46e]/35 bg-[#d8b46e]/10 text-[11px] text-[#ecd6a8] hover:bg-[#d8b46e]/20 transition-colors"
+                >
+                  <Gift className="w-3 h-3" />
+                  Magic Box
+                </button>
               </div>
 
               <div className="my-auto flex flex-col items-center">
@@ -861,22 +826,6 @@ export function CinematicPlayer({
                 )}
               </div>
             </motion.div>
-          )}
-        </AnimatePresence>
-
-        {/* Magic Box Modal (All interactive surprises) */}
-        <AnimatePresence>
-          {magicOpen && (
-            <MagicBoxModal
-              data={data}
-              reducedMotion={reducedMotion}
-              onClose={() => setMagicOpen(false)}
-              onSelectMedia={(asset) => {
-                setMagicOpen(false);
-                setLightboxAsset(asset);
-              }}
-              onRequestNotifications={() => void handleEnableNotifications()}
-            />
           )}
         </AnimatePresence>
 

@@ -4,6 +4,7 @@ import { OfflineIndicator } from './components/OfflineIndicator.tsx';
 import { PasscodeGate } from './components/PasscodeGate.tsx';
 import { AdminAuthGate } from './features/admin/AdminAuthGate.tsx';
 import { AdminStudio } from './features/admin/AdminStudio.tsx';
+import { MagicBoxPage } from './features/magic/MagicBoxPage.tsx';
 import { CinematicPlayer } from './features/player/CinematicPlayer.tsx';
 import { buildDefaultPublicPayload } from './lib/defaultData.ts';
 import { ENV_CONFIG, isSupabaseConfigured } from './lib/envConfig.ts';
@@ -15,12 +16,19 @@ import {
 } from './services/universeService.ts';
 import type { AdminUserSession, PublicPublishedPayload } from './types/universe.ts';
 
-type AppView = 'public' | 'admin' | 'preview';
+type AppView = 'public' | 'magic' | 'admin' | 'preview';
+
+function resolveRouteFromLocation(): AppView {
+  if (typeof window === 'undefined') return 'public';
+  const path = window.location.pathname.replace(/\/+$/, '');
+  const hash = window.location.hash;
+  if (path === '/admin' || hash === '#/admin') return 'admin';
+  if (path === '/magic' || hash === '#/magic') return 'magic';
+  return 'public';
+}
 
 export default function App() {
-  const [view, setView] = useState<AppView>(() =>
-    window.location.hash === '#/admin' ? 'admin' : 'public'
-  );
+  const [view, setView] = useState<AppView>(() => resolveRouteFromLocation());
   const [publicData, setPublicData] = useState<PublicPublishedPayload>(() =>
     buildDefaultPublicPayload()
   );
@@ -45,18 +53,16 @@ export default function App() {
     return () => window.removeEventListener('gmp-quota-exceeded', onQuota);
   }, []);
 
-  // Hash route sync
+  // Support both clean pathname routes (/admin, /magic) and hash routes (#/admin, #/magic)
   useEffect(() => {
-    const onHash = () => {
-      if (window.location.hash === '#/admin') {
-        setView('admin');
-      } else if (view === 'admin') {
-        setView('public');
-      }
+    const syncRoute = () => setView(resolveRouteFromLocation());
+    window.addEventListener('popstate', syncRoute);
+    window.addEventListener('hashchange', syncRoute);
+    return () => {
+      window.removeEventListener('popstate', syncRoute);
+      window.removeEventListener('hashchange', syncRoute);
     };
-    window.addEventListener('hashchange', onHash);
-    return () => window.removeEventListener('hashchange', onHash);
-  }, [view]);
+  }, []);
 
   // Load initial public site + Supabase Realtime live updates & instant notifications
   useEffect(() => {
@@ -132,19 +138,20 @@ export default function App() {
     };
   }, []);
 
-  const openAdmin = () => {
-    window.location.hash = '#/admin';
-    setView('admin');
-  };
-
-  const openPublic = () => {
-    window.location.hash = '';
-    setView('public');
-    void loadPublicPublishedSite().then(({ payload }) => setPublicData(payload));
+  const navigate = (target: '/' | '/magic' | '/admin') => {
+    if (window.location.pathname !== target || window.location.hash) {
+      window.history.pushState({}, '', target);
+    }
+    if (target === '/admin') setView('admin');
+    else if (target === '/magic') setView('magic');
+    else {
+      setView('public');
+      void loadPublicPublishedSite().then(({ payload }) => setPublicData(payload));
+    }
   };
 
   const needsPasscode =
-    view === 'public' &&
+    (view === 'public' || view === 'magic') &&
     Boolean(publicData.passcodeEnabled ?? ENV_CONFIG.enablePasscodeByDefault) &&
     !passcodeUnlocked;
 
@@ -186,7 +193,12 @@ export default function App() {
           isPreviewMode
           initialSceneId={previewSceneId}
           onExitPreview={() => setView('admin')}
-          onOpenAdmin={() => setView('admin')}
+          onOpenMagic={() => navigate('/magic')}
+        />
+      ) : view === 'magic' ? (
+        <MagicBoxPage
+          data={publicData}
+          onBackToFilm={() => navigate('/')}
         />
       ) : view === 'admin' ? (
         !authReady || checkingAdmin || !user || !isAuthorizedAdmin ? (
@@ -195,7 +207,7 @@ export default function App() {
             authReady={authReady}
             isAuthorizedAdmin={isAuthorizedAdmin}
             checkingAdmin={checkingAdmin}
-            onBackToFilm={openPublic}
+            onBackToFilm={() => navigate('/')}
             onLocalPreviewSignIn={(email) => {
               setUser({ id: 'local-admin', email });
               setIsAuthorizedAdmin(true);
@@ -204,7 +216,7 @@ export default function App() {
         ) : (
           <AdminStudio
             user={user}
-            onExitToFilm={openPublic}
+            onExitToFilm={() => navigate('/')}
             onSignOut={() => {
               setUser(null);
               setIsAuthorizedAdmin(false);
@@ -217,7 +229,10 @@ export default function App() {
           />
         )
       ) : (
-        <CinematicPlayer data={publicData} onOpenAdmin={openAdmin} />
+        <CinematicPlayer
+          data={publicData}
+          onOpenMagic={() => navigate('/magic')}
+        />
       )}
     </ErrorBoundary>
   );
