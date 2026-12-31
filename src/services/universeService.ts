@@ -1,6 +1,8 @@
 import { ENV_CONFIG, isSupabaseConfigured } from '../lib/envConfig.ts';
 import {
   buildDefaultPublicPayload,
+  BUNDLED_ROMANTIC_AUDIO_TITLE,
+  BUNDLED_ROMANTIC_AUDIO_URL,
   createDefaultAudioTracks,
   createDefaultCollections,
   createDefaultMemories,
@@ -274,12 +276,16 @@ export function workspaceToPayload(ws: FullWorkspaceData): PublicPublishedPayloa
     voiceNoteUrl: ws.project.voiceNoteUrl || '',
     voiceNoteTitle: ws.project.voiceNoteTitle || 'A Midnight Note for Ashu',
     scratchSecretText: ws.project.scratchSecretText || '',
-    globalVoiceEnabled: Boolean(ws.project.globalVoiceEnabled),
-    globalVoiceUrl: ws.project.globalVoiceUrl || '',
-    globalVoiceTitle: ws.project.globalVoiceTitle || 'Our Story Voice',
+    globalVoiceEnabled: ws.project.globalVoiceUrl?.trim()
+      ? Boolean(ws.project.globalVoiceEnabled)
+      : true,
+    globalVoiceUrl: ws.project.globalVoiceUrl?.trim() || BUNDLED_ROMANTIC_AUDIO_URL,
+    globalVoiceTitle: ws.project.globalVoiceUrl?.trim()
+      ? ws.project.globalVoiceTitle || 'Our Story Voice'
+      : BUNDLED_ROMANTIC_AUDIO_TITLE,
     globalVoiceStartSec: Number(ws.project.globalVoiceStartSec ?? 0),
     globalVoiceEndSec: Number(ws.project.globalVoiceEndSec ?? 0),
-    globalVoiceVolume: Number(ws.project.globalVoiceVolume ?? 0.75),
+    globalVoiceVolume: Number(ws.project.globalVoiceVolume ?? 0.65),
     globalVoiceLoop: ws.project.globalVoiceLoop !== false,
     globalAudioTrackId: ws.project.globalAudioTrackId,
     globalAudioVolume: ws.project.globalAudioVolume,
@@ -351,12 +357,16 @@ export async function loadPublicPublishedSite(): Promise<{
             voiceNoteUrl: String(s.voice_note_url || ''),
             voiceNoteTitle: String(s.voice_note_title || 'A Midnight Note for Ashu'),
             scratchSecretText: String(s.scratch_secret_text || ''),
-            globalVoiceEnabled: Boolean(s.global_voice_enabled),
-            globalVoiceUrl: String(s.global_voice_url || ''),
-            globalVoiceTitle: String(s.global_voice_title || 'Our Story Voice'),
+            globalVoiceEnabled: String(s.global_voice_url || '').trim()
+              ? Boolean(s.global_voice_enabled)
+              : true,
+            globalVoiceUrl: String(s.global_voice_url || '').trim() || BUNDLED_ROMANTIC_AUDIO_URL,
+            globalVoiceTitle: String(s.global_voice_url || '').trim()
+              ? String(s.global_voice_title || 'Our Story Voice')
+              : BUNDLED_ROMANTIC_AUDIO_TITLE,
             globalVoiceStartSec: Number(s.global_voice_start_sec ?? 0),
             globalVoiceEndSec: Number(s.global_voice_end_sec ?? 0),
-            globalVoiceVolume: Number(s.global_voice_volume ?? 0.75),
+            globalVoiceVolume: Number(s.global_voice_volume ?? 0.65),
             globalVoiceLoop: s.global_voice_loop !== false,
             globalAudioTrackId: String(s.global_audio_track_id || defaults.globalAudioTrackId),
             globalAudioVolume: Number(s.global_audio_volume ?? 0.45),
@@ -420,12 +430,16 @@ export async function loadWorkspace(projectId = DEFAULT_PROJECT_ID): Promise<Ful
     voiceNoteUrl: String(s.voice_note_url || ''),
     voiceNoteTitle: String(s.voice_note_title || 'A Midnight Note for Ashu'),
     scratchSecretText: String(s.scratch_secret_text || ''),
-    globalVoiceEnabled: Boolean(s.global_voice_enabled),
-    globalVoiceUrl: String(s.global_voice_url || ''),
-    globalVoiceTitle: String(s.global_voice_title || 'Our Story Voice'),
+    globalVoiceEnabled: String(s.global_voice_url || '').trim()
+      ? Boolean(s.global_voice_enabled)
+      : true,
+    globalVoiceUrl: String(s.global_voice_url || '').trim() || BUNDLED_ROMANTIC_AUDIO_URL,
+    globalVoiceTitle: String(s.global_voice_url || '').trim()
+      ? String(s.global_voice_title || 'Our Story Voice')
+      : BUNDLED_ROMANTIC_AUDIO_TITLE,
     globalVoiceStartSec: Number(s.global_voice_start_sec ?? 0),
     globalVoiceEndSec: Number(s.global_voice_end_sec ?? 0),
-    globalVoiceVolume: Number(s.global_voice_volume ?? 0.75),
+    globalVoiceVolume: Number(s.global_voice_volume ?? 0.65),
     globalVoiceLoop: s.global_voice_loop !== false,
     globalAudioTrackId: String(s.global_audio_track_id || defaults.globalAudioTrackId),
     globalAudioVolume: Number(s.global_audio_volume ?? 0.45),

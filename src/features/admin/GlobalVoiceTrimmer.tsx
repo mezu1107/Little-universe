@@ -10,6 +10,10 @@ import {
   Upload,
   Volume2,
 } from 'lucide-react';
+import {
+  BUNDLED_ROMANTIC_AUDIO_TITLE,
+  BUNDLED_ROMANTIC_AUDIO_URL,
+} from '../../lib/defaultData.ts';
 import { isSafeMediaUrl, resolveMediaUrl } from '../../lib/localMediaStore.ts';
 import { uploadAudioTrack } from '../../services/universeService.ts';
 import type { AudioTrackDoc, ProjectDoc } from '../../types/universe.ts';
@@ -329,12 +333,12 @@ export function GlobalVoiceTrimmer({
       </div>
 
       {/* Upload / Pick / URL Row */}
-      <div className="grid grid-cols-1 lg:grid-cols-[auto_1fr_1fr] gap-3 items-end">
+      <div className="grid grid-cols-1 lg:grid-cols-[auto_auto_1fr_1fr] gap-3 items-end">
         <div>
           <input
             ref={fileInputRef}
             type="file"
-            accept="audio/*"
+            accept="audio/*,.mp3,.mpeg,.mpga,.m4a,.wav,.ogg"
             className="hidden"
             onChange={(e) => void handleUploadVoice(e.target.files?.[0])}
           />
@@ -342,12 +346,29 @@ export function GlobalVoiceTrimmer({
             type="button"
             disabled={uploadPct !== null}
             onClick={() => fileInputRef.current?.click()}
-            className="w-full lg:w-auto inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#d8b46e] text-[#08050d] text-xs font-semibold hover:bg-[#ecd6a8] disabled:opacity-60"
+            className="w-full lg:w-auto inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#d8b46e] text-[#08050d] text-xs font-semibold hover:bg-[#ecd6a8] disabled:opacity-60 whitespace-nowrap"
           >
             <Upload className="w-3.5 h-3.5" />
             {uploadPct !== null ? `Uploading ${uploadPct}%` : 'Upload Voice / Audio'}
           </button>
         </div>
+
+        <button
+          type="button"
+          onClick={() => {
+            setUrl(BUNDLED_ROMANTIC_AUDIO_URL);
+            setTitle(BUNDLED_ROMANTIC_AUDIO_TITLE);
+            setStartSec(0);
+            setEndSec(0);
+            setEnabled(true);
+            setLoop(true);
+            onStatus('Loaded built-in "Gehra Hua" track. Click Save & Go Live to keep custom trim.');
+          }}
+          className="w-full lg:w-auto inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl border border-[#d8b46e]/35 bg-[#d8b46e]/10 text-[#ecd6a8] text-xs hover:bg-[#d8b46e]/20 whitespace-nowrap"
+        >
+          <Mic className="w-3.5 h-3.5" />
+          Use Gehra Hua
+        </button>
 
         <label className="flex flex-col gap-1 text-xs text-[#c7b4e8]/80">
           <span>Or choose from Audio Library</span>

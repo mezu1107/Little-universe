@@ -114,7 +114,7 @@ export function MagicBoxPage({ data, onBackToFilm }: MagicBoxPageProps) {
 
       {/* Sticky Navigation Header (ZERO admin links on public pages) */}
       <header className="sticky top-0 z-30 border-b border-[#c7b4e8]/14 bg-[#0a0612]/90 backdrop-blur-md">
-        <div className="max-w-5xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
           <button
             type="button"
             onClick={onBackToFilm}
@@ -163,7 +163,7 @@ export function MagicBoxPage({ data, onBackToFilm }: MagicBoxPageProps) {
       </header>
 
       {/* Main Responsive Layout */}
-      <main className="relative z-10 max-w-5xl w-full mx-auto px-4 sm:px-6 py-7 flex-1 flex flex-col lg:flex-row gap-6">
+      <main className="relative z-10 max-w-6xl w-full mx-auto px-4 sm:px-6 py-7 flex-1 flex flex-col lg:flex-row gap-6">
         {/* Sidebar / Mobile Horizontal Navigation */}
         <aside className="lg:w-64 shrink-0">
           <div className="sm:hidden mb-4 text-center">
@@ -271,17 +271,14 @@ export function MagicBoxPage({ data, onBackToFilm }: MagicBoxPageProps) {
                 <BucketList2027 />
               </div>
             )}
-            {active === 'bouquet' && (
-              <div className="max-w-xl mx-auto">
-                <BouquetBuilder />
-              </div>
-            )}
+            {active === 'bouquet' && <BouquetBuilder />}
             {active === 'poster' && (
-              <div className="py-2">
+              <div className="py-1">
                 <KeepsakePosterExport
                   title={data.title}
                   dedication={data.dedication}
                   startDate={data.relationshipStartDate}
+                  media={data.media || []}
                 />
               </div>
             )}

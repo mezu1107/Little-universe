@@ -13,6 +13,9 @@ export const BACKDROP_CITIES = '/src/assets/images/backdrop_two_cities_179873682
 export const BACKDROP_MOUNTAINS = '/src/assets/images/backdrop_mountain_journey_1798736822684.jpg';
 export const BACKDROP_ISLAMABAD = '/src/assets/images/backdrop_islamabad_evening_1798736822910.jpg';
 export const BACKDROP_SUNRISE = '/src/assets/images/backdrop_sunrise_2027_1798736823847.jpg';
+export const BUNDLED_ROMANTIC_AUDIO_URL =
+  '/assets/aistudio/Gehra_Hua____Arijit_Singh__Dhurandhar__Romantic_Lyrical_Status_2025_-_soulful_chimes.mp3__1__144abd8f.mpeg';
+export const BUNDLED_ROMANTIC_AUDIO_TITLE = 'Gehra Hua (Romantic Theme)';
 
 export const DEFAULT_LETTER_CONFIG: LetterConfig = {
   heading: 'A Letter for Ashu',
@@ -51,12 +54,12 @@ export function createDefaultProject(ownerId: string, projectId: string): Projec
     reducedMotionDefault: false,
     autoAdvanceDefault: false,
     showEndScreen: true,
-    globalVoiceEnabled: false,
-    globalVoiceUrl: '',
-    globalVoiceTitle: 'Our Story Voice',
+    globalVoiceEnabled: true,
+    globalVoiceUrl: BUNDLED_ROMANTIC_AUDIO_URL,
+    globalVoiceTitle: BUNDLED_ROMANTIC_AUDIO_TITLE,
     globalVoiceStartSec: 0,
     globalVoiceEndSec: 0,
-    globalVoiceVolume: 0.75,
+    globalVoiceVolume: 0.65,
     globalVoiceLoop: true,
     globalAudioTrackId: 'synth_piano_nocturne',
     globalAudioVolume: 0.45,
@@ -572,6 +575,23 @@ export function createDefaultCollections(projectId: string): CollectionDoc[] {
 export function createDefaultAudioTracks(projectId: string): AudioTrackDoc[] {
   return [
     {
+      id: 'track_gehra_hua',
+      projectId,
+      title: BUNDLED_ROMANTIC_AUDIO_TITLE,
+      category: 'romantic-piano',
+      url: BUNDLED_ROMANTIC_AUDIO_URL,
+      storagePath: '',
+      storageProvider: 'external',
+      mimeType: 'audio/mpeg',
+      sizeBytes: 1887436,
+      durationSec: 45,
+      volume: 0.65,
+      fadeInSec: 1.5,
+      fadeOutSec: 2,
+      startOffsetSec: 0,
+      loop: true,
+    },
+    {
       id: 'synth_piano_nocturne',
       projectId,
       title: 'Midnight Piano Nocturne (Built-in)',
@@ -636,6 +656,13 @@ export function buildDefaultPublicPayload(projectId = 'our-little-universe-2027'
     reducedMotionDefault: project.reducedMotionDefault,
     autoAdvanceDefault: project.autoAdvanceDefault,
     showEndScreen: project.showEndScreen,
+    globalVoiceEnabled: project.globalVoiceEnabled,
+    globalVoiceUrl: project.globalVoiceUrl,
+    globalVoiceTitle: project.globalVoiceTitle,
+    globalVoiceStartSec: project.globalVoiceStartSec,
+    globalVoiceEndSec: project.globalVoiceEndSec,
+    globalVoiceVolume: project.globalVoiceVolume,
+    globalVoiceLoop: project.globalVoiceLoop,
     globalAudioTrackId: project.globalAudioTrackId,
     globalAudioVolume: project.globalAudioVolume,
     globalAudioCrossfadeMs: project.globalAudioCrossfadeMs,
