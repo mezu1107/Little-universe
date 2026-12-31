@@ -99,12 +99,12 @@ export function EnvelopeLetterScene({
             animate={{ opacity: 1, y: 0 }}
             exit={reducedMotion ? { opacity: 0 } : { opacity: 0, scale: 0.96, y: 20 }}
             transition={{ duration: 0.55 }}
-            className="flex flex-col items-center w-full max-w-[325px]"
+            className="flex flex-col items-center w-full max-w-[325px] md:max-w-[440px]"
           >
-            <p className="font-display-serif text-3xl text-[#ecd6a8] tracking-wide mb-2 text-center">
+            <p className="font-display-serif text-3xl md:text-4xl text-[#ecd6a8] tracking-wide mb-2 text-center">
               {letterConfig.heading || 'A Letter for Ashu'}
             </p>
-            <p className="text-xs text-[#c7b4e8]/80 mb-10 text-center">
+            <p className="text-xs md:text-sm text-[#c7b4e8]/80 mb-10 text-center">
               {phase === 'opening' ? 'Opening your letter…' : 'Tap the wax seal to break it open'}
             </p>
 
@@ -211,14 +211,14 @@ export function EnvelopeLetterScene({
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={reducedMotion ? { opacity: 0 } : { opacity: 0, y: 20 }}
             transition={{ duration: 0.72, ease: [0.16, 1, 0.3, 1] }}
-            className="w-full max-w-[360px] max-h-[72vh] flex flex-col rounded-xl shadow-[0_28px_72px_rgba(0,0,0,0.7)] border border-[#d8b46e]/40 overflow-hidden"
+            className="w-full max-w-[360px] md:max-w-[640px] max-h-[72vh] md:max-h-[74vh] flex flex-col rounded-xl shadow-[0_28px_72px_rgba(0,0,0,0.7)] border border-[#d8b46e]/40 overflow-hidden"
             style={{
               backgroundColor: letterConfig.paperColor || '#f7f0e3',
               color: letterConfig.textColor || '#2b212e',
             }}
           >
-            <div className="px-6 pt-5 pb-3 border-b border-[#2b212e]/10 flex items-center justify-between">
-              <span className="font-display-serif text-lg font-medium tracking-wide">
+            <div className="px-6 md:px-10 pt-5 pb-3 border-b border-[#2b212e]/10 flex items-center justify-between">
+              <span className="font-display-serif text-lg md:text-xl font-medium tracking-wide">
                 {letterConfig.heading || 'A Letter for Ashu'}
               </span>
               <button
@@ -232,7 +232,7 @@ export function EnvelopeLetterScene({
               </button>
             </div>
 
-            <div ref={bodyRef} className={`px-6 py-5 overflow-y-auto flex-1 ${alignClass}`}>
+            <div ref={bodyRef} className={`px-6 md:px-10 py-5 md:py-7 overflow-y-auto flex-1 ${alignClass}`}>
               <p className={`${fontClass} font-semibold mb-3`}>
                 {letterConfig.salutation || 'Dear Ashu,'}
               </p>

@@ -7,6 +7,7 @@ import {
   uploadAudioTrack,
 } from '../../services/universeService.ts';
 import type { AudioTrackDoc, LetterConfig, ProjectDoc } from '../../types/universe.ts';
+import { GlobalVoiceTrimmer } from './GlobalVoiceTrimmer.tsx';
 
 interface AudioLibraryProps {
   project: ProjectDoc;
@@ -52,11 +53,20 @@ export function AudioLibrary({
       return;
     }
     setPlayingId(track.id);
-    void soundEngine.playTrack(track, track.volume);
+    void soundEngine.playTrack(track, track.volume, { force: true });
   };
 
   return (
     <div className="flex flex-col gap-6">
+      {/* Entire Project Continuous Voice & Visual Trimmer */}
+      <GlobalVoiceTrimmer
+        project={project}
+        audioTracks={audioTracks}
+        onSaveProject={onUpdateProject}
+        onRefresh={onRefresh}
+        onStatus={onStatus}
+      />
+
       {/* Global soundtrack settings */}
       <div className="rounded-xl border border-[#c7b4e8]/15 bg-[#110a1c] p-5 grid grid-cols-1 md:grid-cols-3 gap-4 items-end">
         <label className="flex flex-col gap-1.5 text-xs text-[#c7b4e8]/80">

@@ -836,14 +836,14 @@ export function DistanceMapScene({
       />
 
       {/* Top Floating Title */}
-      <div className="pointer-events-none absolute top-14 inset-x-0 px-5 text-center z-20">
-        <p className="text-[10.5px] tracking-[0.24em] uppercase text-[#d8b46e]/95">
+      <div className="pointer-events-none absolute top-14 md:top-16 inset-x-0 px-5 text-center z-20">
+        <p className="text-[10.5px] md:text-xs tracking-[0.24em] uppercase text-[#d8b46e]/95">
           {scene.chapterLabel || 'Chapter 02'}
         </p>
-        <h2 className="font-display-serif text-3xl text-[#fff9ee] tracking-wide drop-shadow-[0_2px_14px_rgba(0,0,0,0.75)]">
+        <h2 className="font-display-serif text-3xl md:text-4xl lg:text-5xl text-[#fff9ee] tracking-wide drop-shadow-[0_2px_14px_rgba(0,0,0,0.75)]">
           {scene.title}
         </h2>
-        <div className="mt-1.5 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#08050d]/78 backdrop-blur-md border border-[#d8b46e]/30 text-[10.5px] text-[#fff9ee]">
+        <div className="mt-1.5 inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#08050d]/78 backdrop-blur-md border border-[#d8b46e]/30 text-[10.5px] md:text-xs text-[#fff9ee]">
           <RouteIcon className="w-3 h-3 text-[#d8b46e]" />
           {loadingRoute ? (
             <span>Loading full 4-leg route…</span>
@@ -864,7 +864,7 @@ export function DistanceMapScene({
       {/* Bottom Floating Journey Controller Card */}
       <div
         data-swipe-ignore="true"
-        className="absolute bottom-[78px] inset-x-3.5 z-20 rounded-2xl border border-[#d8b46e]/30 bg-[#0d0716]/88 backdrop-blur-md p-3 shadow-[0_14px_40px_rgba(0,0,0,0.65)]"
+        className="absolute bottom-[78px] md:bottom-[84px] inset-x-3.5 md:inset-x-auto md:left-1/2 md:-translate-x-1/2 md:w-[min(92vw,720px)] z-20 rounded-2xl border border-[#d8b46e]/30 bg-[#0d0716]/88 backdrop-blur-md p-3 md:p-4 shadow-[0_14px_40px_rgba(0,0,0,0.65)]"
       >
         {/* Active leg heading + Play/Pause/Replay */}
         <div className="flex items-center justify-between gap-2 mb-2">
@@ -983,12 +983,12 @@ export function DistanceMapScene({
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.95, y: 10 }}
               onClick={(e) => e.stopPropagation()}
-              className="w-full max-w-[320px] rounded-2xl border border-[#d8b46e]/35 bg-[#140b22] p-4 shadow-2xl flex flex-col gap-3"
+              className="w-full max-w-[320px] md:max-w-lg rounded-2xl border border-[#d8b46e]/35 bg-[#140b22] p-4 md:p-6 shadow-2xl flex flex-col gap-3"
             >
               <div className="flex items-center justify-between">
                 <div>
                   <p className="text-[10px] tracking-[0.2em] uppercase text-[#d8b46e]">City Memories</p>
-                  <h3 className="font-display-serif text-2xl text-[#fff9ee]">{selectedStop.label}</h3>
+                  <h3 className="font-display-serif text-2xl md:text-3xl text-[#fff9ee]">{selectedStop.label}</h3>
                 </div>
                 <button
                   type="button"
@@ -1001,7 +1001,7 @@ export function DistanceMapScene({
               </div>
 
               {cityMedia.length > 0 ? (
-                <div className="grid grid-cols-2 gap-2 max-h-[240px] overflow-y-auto">
+                <div className="grid grid-cols-2 md:grid-cols-3 gap-2 md:gap-3 max-h-[260px] md:max-h-[340px] overflow-y-auto">
                   {cityMedia.map((asset) => (
                     <MediaFrame
                       key={asset.id}

@@ -349,6 +349,7 @@ export function AdminStudio({
               media={workspace.media}
               collections={workspace.collections}
               scenes={workspace.scenes}
+              memories={workspace.memories}
               onRefresh={refresh}
               onStatus={flashStatus}
             />

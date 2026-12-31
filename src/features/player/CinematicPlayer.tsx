@@ -123,7 +123,17 @@ export function CinematicPlayer({
     }
   }, [scenes.length, currentIndex]);
   const [muted, setMuted] = useState(false);
-  const [volume, setVolume] = useState(data.globalAudioVolume ?? 0.45);
+  const [volume, setVolume] = useState(
+    data.globalVoiceEnabled && data.globalVoiceUrl
+      ? data.globalVoiceVolume ?? 0.75
+      : data.globalAudioVolume ?? 0.45
+  );
+
+  useEffect(() => {
+    if (data.globalVoiceEnabled && data.globalVoiceUrl) {
+      setVolume(data.globalVoiceVolume ?? 0.75);
+    }
+  }, [data.globalVoiceEnabled, data.globalVoiceUrl, data.globalVoiceVolume]);
   const [reducedMotion, setReducedMotion] = useState(() => {
     if (typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
       return true;
@@ -169,27 +179,45 @@ export function CinematicPlayer({
     }
   }, [currentIndex, scenes]);
 
-  // Sync audio track to active scene
+  // Sync audio track to active scene (when global continuous voice is active, let it run uninterrupted)
   useEffect(() => {
+    const globalVoiceOn = Boolean(data.globalVoiceEnabled && data.globalVoiceUrl?.trim());
+    soundEngine.setMuted(muted);
+    soundEngine.setVolume(volume);
+
+    if (globalVoiceOn) {
+      // Do not interrupt the continuous global voice on Intro, Pause, or scene changes
+      return;
+    }
+
     if (playerState === 'intro') return;
     if (playerState === 'paused') {
       soundEngine.setMuted(true);
       return;
     }
-    soundEngine.setMuted(muted);
-    soundEngine.setVolume(volume);
 
     const trackId = activeScene?.audioTrackId || data.globalAudioTrackId;
     const track = (data.audioTracks || []).find((t) => t.id === trackId) || null;
     if (track) {
       void soundEngine.playTrack(track, activeScene?.audioVolume ?? volume);
     }
-  }, [playerState, activeScene, data.globalAudioTrackId, data.audioTracks, muted, volume]);
+  }, [
+    playerState,
+    activeScene,
+    data.globalVoiceEnabled,
+    data.globalVoiceUrl,
+    data.globalAudioTrackId,
+    data.audioTracks,
+    muted,
+    volume,
+  ]);
 
-  // Cleanup audio on unmount
+  // Only stop per-scene tracks on unmount — leave global continuous voice running for /magic
   useEffect(() => {
     return () => {
-      soundEngine.stop();
+      if (!soundEngine.isGlobalVoiceActive()) {
+        soundEngine.stop();
+      }
     };
   }, []);
 
@@ -373,13 +401,7 @@ export function CinematicPlayer({
   const variants = getTransitionVariants(activeScene.transitionType, reducedMotion);
 
   return (
-    <div className="relative min-h-screen w-full bg-[#06030a] flex items-center justify-center overflow-hidden">
-      {/* Subtle desktop ambient cinema surround */}
-      <div
-        aria-hidden="true"
-        className="hidden sm:block absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgba(90,56,132,0.22)_0%,rgba(8,5,13,0.92)_62%,#050208_100%)]"
-      />
-
+    <div className="relative h-[100dvh] w-full bg-[#06030a] overflow-hidden">
       {/* Preview banner if launched from Admin Studio */}
       {isPreviewMode && (
         <div className="fixed top-4 left-1/2 -translate-x-1/2 z-50 flex items-center gap-3 px-4 py-1.5 rounded-full bg-[#d8b46e] text-[#08050d] text-xs font-semibold shadow-xl">
@@ -396,11 +418,11 @@ export function CinematicPlayer({
         </div>
       )}
 
-      {/* Centered 9:16 Vertical Cinema Viewport */}
+      {/* Full-Screen Responsive Cinema Viewport (mobile & laptop/desktop) */}
       <div
         onTouchStart={handleTouchStart}
         onTouchEnd={handleTouchEnd}
-        className="relative w-full h-[100dvh] sm:h-[min(92dvh,860px)] sm:w-[auto] sm:aspect-[9/16] sm:rounded-[28px] overflow-hidden sm:shadow-[0_32px_100px_rgba(0,0,0,0.85)] sm:border sm:border-[#c7b4e8]/18 bg-[#08050d] flex flex-col"
+        className="relative w-full h-[100dvh] overflow-hidden bg-[#08050d] flex flex-col"
       >
         <TouchLoveLayer reducedMotion={reducedMotion}>
         <CinemaOverlay enabled={cinemaMode} />
@@ -458,8 +480,8 @@ export function CinematicPlayer({
 
         {/* Top progress bar & discreet chapter/admin header */}
         {playerState !== 'intro' && (
-          <div className="absolute top-0 inset-x-0 z-30 px-4 pt-3 pb-2 bg-gradient-to-b from-[#08050d]/80 to-transparent">
-            <div className="flex gap-1 mb-2.5" role="progressbar" aria-valuenow={currentIndex + 1} aria-valuemax={scenes.length}>
+          <div className="absolute top-0 inset-x-0 z-30 px-4 md:px-8 pt-3 md:pt-4 pb-2 bg-gradient-to-b from-[#08050d]/80 to-transparent">
+            <div className="flex gap-1 md:gap-1.5 mb-2.5" role="progressbar" aria-valuenow={currentIndex + 1} aria-valuemax={scenes.length}>
               {scenes.map((s, idx) => (
                 <button
                   key={s.id}
@@ -482,14 +504,14 @@ export function CinematicPlayer({
                 </button>
               ))}
             </div>
-            <div className="flex items-center justify-between text-[11px] text-[#f7f3f9]/75">
+            <div className="flex items-center justify-between text-[11px] md:text-xs text-[#f7f3f9]/75">
               <button
                 type="button"
                 onClick={() => setChaptersOpen(true)}
                 className="inline-flex items-center gap-1.5 hover:text-[#ecd6a8] transition-colors py-1"
               >
                 <List className="w-3.5 h-3.5" />
-                <span className="truncate max-w-[140px]">
+                <span className="truncate max-w-[160px] sm:max-w-xs md:max-w-md">
                   {currentIndex + 1} / {scenes.length} · {activeScene.title}
                 </span>
               </button>
@@ -557,28 +579,44 @@ export function CinematicPlayer({
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               transition={{ duration: 0.7 }}
-              className="relative z-20 w-full h-full flex flex-col justify-between items-center text-center px-8 py-14"
+              className="relative z-20 w-full h-full flex flex-col justify-between items-center text-center px-6 md:px-12 py-8 md:py-10 overflow-y-auto"
             >
-              <div className="w-full flex items-center justify-between">
+              <div className="w-full max-w-6xl mx-auto flex items-center justify-between gap-2 shrink-0">
                 <PWAInstallButton compact />
-                <button
-                  type="button"
-                  onClick={onOpenMagic}
-                  className="ml-auto inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-[#d8b46e]/35 bg-[#d8b46e]/10 text-[11px] text-[#ecd6a8] hover:bg-[#d8b46e]/20 transition-colors"
-                >
-                  <Gift className="w-3 h-3" />
-                  Magic Box
-                </button>
+                <div className="ml-auto flex items-center gap-2">
+                  {data.globalVoiceEnabled && data.globalVoiceUrl && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        soundEngine.unlock();
+                        setMuted((m) => !m);
+                      }}
+                      title={muted ? 'Unmute story voice' : 'Mute story voice'}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-[#c7b4e8]/25 bg-[#0a0612]/60 text-[11px] md:text-xs text-[#fff9ee]/90 hover:border-[#d8b46e]/45 transition-colors"
+                    >
+                      {muted ? <VolumeX className="w-3.5 h-3.5 text-[#c7b4e8]/70" /> : <Volume2 className="w-3.5 h-3.5 text-[#d8b46e]" />}
+                      <span className="hidden sm:inline">{muted ? 'Voice Off' : 'Voice On'}</span>
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={onOpenMagic}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full border border-[#d8b46e]/35 bg-[#d8b46e]/10 text-[11px] md:text-xs text-[#ecd6a8] hover:bg-[#d8b46e]/20 transition-colors"
+                  >
+                    <Gift className="w-3.5 h-3.5" />
+                    Magic Box
+                  </button>
+                </div>
               </div>
 
-              <div className="my-auto flex flex-col items-center">
-                <p className="text-[11px] tracking-[0.26em] uppercase text-[#d8b46e] mb-4">
+              <div className="my-auto flex flex-col items-center py-4 max-w-3xl mx-auto">
+                <p className="text-[11px] md:text-xs tracking-[0.26em] uppercase text-[#d8b46e] mb-4">
                   New Year 2027
                 </p>
-                <h1 className="font-display-serif text-5xl sm:text-[56px] font-medium text-[#fff9ee] leading-[1.06] tracking-wide mb-3 [text-wrap:balance]">
+                <h1 className="font-display-serif text-5xl sm:text-6xl lg:text-7xl font-medium text-[#fff9ee] leading-[1.06] tracking-wide mb-3 [text-wrap:balance]">
                   {data.title || 'Our Little Universe'}
                 </h1>
-                <p className="font-display-serif italic text-xl text-[#c7b4e8] mb-5">
+                <p className="font-display-serif italic text-xl md:text-2xl text-[#c7b4e8] mb-5">
                   {data.dedication || 'For Ashu'}
                 </p>
 
@@ -597,17 +635,17 @@ export function CinematicPlayer({
                 <button
                   type="button"
                   onClick={handleStartFilm}
-                  className="inline-flex items-center gap-2.5 px-7 py-3.5 rounded-full bg-[#d8b46e] text-[#08050d] text-sm font-semibold shadow-[0_12px_36px_rgba(216,180,110,0.3)] hover:bg-[#ecd6a8] transition-colors"
+                  className="inline-flex items-center gap-2.5 px-8 py-3.5 rounded-full bg-[#d8b46e] text-[#08050d] text-sm font-semibold shadow-[0_12px_36px_rgba(216,180,110,0.3)] hover:bg-[#ecd6a8] transition-colors"
                 >
                   <Play className="w-4 h-4 fill-current" />
                   Begin our story
                 </button>
-                <p className="text-[11px] text-[#c7b4e8]/60 mt-4">
-                  Tap anywhere for hearts · Swipe to navigate chapters
+                <p className="text-[11px] md:text-xs text-[#c7b4e8]/60 mt-4">
+                  Tap anywhere for hearts · Swipe or use arrow keys to navigate
                 </p>
               </div>
 
-              <p className="text-[11px] text-[#c7b4e8]/55 tracking-wide">
+              <p className="text-[11px] md:text-xs text-[#c7b4e8]/55 tracking-wide shrink-0">
                 Since {data.relationshipStartDate || '31 July 2023'}
               </p>
             </motion.div>
@@ -617,15 +655,15 @@ export function CinematicPlayer({
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              className="relative z-20 w-full h-full flex flex-col items-center justify-center text-center px-8"
+              className="relative z-20 w-full h-full flex flex-col items-center justify-center text-center px-6 md:px-12"
             >
-              <p className="text-[11px] tracking-[0.24em] uppercase text-[#d8b46e] mb-3">
+              <p className="text-[11px] md:text-xs tracking-[0.24em] uppercase text-[#d8b46e] mb-3">
                 The end of chapter one
               </p>
-              <h2 className="font-display-serif text-4xl text-[#fff9ee] mb-3">
+              <h2 className="font-display-serif text-4xl md:text-6xl text-[#fff9ee] mb-3 max-w-3xl [text-wrap:balance]">
                 Forever has a beautiful beginning.
               </h2>
-              <p className="text-sm text-[#c7b4e8]/75 mb-8">
+              <p className="text-sm md:text-base text-[#c7b4e8]/75 mb-8 max-w-xl">
                 From {data.relationshipStartDate || '31 July 2023'} to every tomorrow ahead.
               </p>
               <button
@@ -668,7 +706,7 @@ export function CinematicPlayer({
 
         {/* Bottom cinematic playback control bar */}
         {playerState !== 'intro' && (
-          <div className="absolute bottom-0 inset-x-0 z-30 px-4 pb-4 pt-8 bg-gradient-to-t from-[#08050d]/95 via-[#08050d]/70 to-transparent flex items-center justify-between gap-2">
+          <div className="absolute bottom-0 inset-x-0 z-30 px-4 md:px-8 pb-4 md:pb-5 pt-8 bg-gradient-to-t from-[#08050d]/95 via-[#08050d]/70 to-transparent flex items-center justify-between gap-2">
             <div className="flex items-center gap-1.5">
               <button
                 type="button"
@@ -751,10 +789,11 @@ export function CinematicPlayer({
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              className="absolute inset-0 z-40 bg-[#08050d]/92 backdrop-blur-md flex flex-col p-6"
+              className="absolute inset-0 z-40 bg-[#08050d]/92 backdrop-blur-md flex flex-col p-6 md:p-10"
             >
-              <div className="flex items-center justify-between mb-6">
-                <h3 className="font-display-serif text-2xl text-[#ecd6a8]">Chapters</h3>
+              <div className="flex flex-col flex-1 min-h-0 max-w-xl w-full mx-auto">
+              <div className="flex items-center justify-between mb-6 shrink-0">
+                <h3 className="font-display-serif text-2xl md:text-3xl text-[#ecd6a8]">Chapters</h3>
                 <button
                   type="button"
                   onClick={() => setChaptersOpen(false)}
@@ -764,7 +803,7 @@ export function CinematicPlayer({
                   <X className="w-4 h-4" />
                 </button>
               </div>
-              <div className="flex-1 overflow-y-auto flex flex-col gap-1.5">
+              <div className="flex-1 overflow-y-auto flex flex-col gap-1.5 pr-1">
                 {scenes.map((s, idx) => (
                   <button
                     key={s.id}
@@ -785,6 +824,7 @@ export function CinematicPlayer({
                     </span>
                   </button>
                 ))}
+              </div>
               </div>
             </motion.div>
           )}
@@ -808,7 +848,7 @@ export function CinematicPlayer({
               >
                 <X className="w-5 h-5" />
               </button>
-              <div className="w-full max-w-[340px]" onClick={(e) => e.stopPropagation()}>
+              <div className="w-full max-w-[340px] md:max-w-[440px]" onClick={(e) => e.stopPropagation()}>
                 <MediaFrame
                   asset={lightboxAsset}
                   aspectClass="aspect-[4/5] rounded-xl"
@@ -844,7 +884,7 @@ export function CinematicPlayer({
                 animate={{ opacity: 1, scale: 1, y: 0 }}
                 exit={{ opacity: 0, scale: 0.95 }}
                 onClick={(e) => e.stopPropagation()}
-                className="w-full max-w-[330px] rounded-2xl border border-[#d8b46e]/30 bg-[#140b22] p-5 flex flex-col gap-3 shadow-2xl"
+                className="w-full max-w-[330px] md:max-w-md rounded-2xl border border-[#d8b46e]/30 bg-[#140b22] p-5 md:p-6 flex flex-col gap-3 shadow-2xl"
               >
                 <div className="flex items-center justify-between">
                   <h3 className="font-display-serif text-2xl text-[#ecd6a8]">Love Notes</h3>

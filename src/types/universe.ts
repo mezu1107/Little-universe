@@ -60,6 +60,13 @@ export interface ProjectDoc {
   voiceNoteUrl?: string;
   voiceNoteTitle?: string;
   scratchSecretText?: string;
+  globalVoiceEnabled?: boolean;
+  globalVoiceUrl?: string;
+  globalVoiceTitle?: string;
+  globalVoiceStartSec?: number;
+  globalVoiceEndSec?: number;
+  globalVoiceVolume?: number;
+  globalVoiceLoop?: boolean;
   globalAudioTrackId: string;
   globalAudioVolume: number;
   globalAudioCrossfadeMs: number;
@@ -163,6 +170,7 @@ export interface AudioTrackDoc {
   fadeInSec: number;
   fadeOutSec: number;
   startOffsetSec: number;
+  endOffsetSec?: number;
   loop: boolean;
   createdAt?: string | null;
   updatedAt?: string | null;
@@ -233,6 +241,13 @@ export interface PublicPublishedPayload {
   voiceNoteUrl?: string;
   voiceNoteTitle?: string;
   scratchSecretText?: string;
+  globalVoiceEnabled?: boolean;
+  globalVoiceUrl?: string;
+  globalVoiceTitle?: string;
+  globalVoiceStartSec?: number;
+  globalVoiceEndSec?: number;
+  globalVoiceVolume?: number;
+  globalVoiceLoop?: boolean;
   globalAudioTrackId: string;
   globalAudioVolume: number;
   globalAudioCrossfadeMs: number;

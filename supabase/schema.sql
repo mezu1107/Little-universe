@@ -38,6 +38,13 @@ create table if not exists public.site_settings (
   voice_note_url text not null default '',
   voice_note_title text not null default 'A Midnight Note for Ashu',
   scratch_secret_text text not null default '',
+  global_voice_enabled boolean not null default false,
+  global_voice_url text not null default '',
+  global_voice_title text not null default 'Our Story Voice',
+  global_voice_start_sec numeric not null default 0,
+  global_voice_end_sec numeric not null default 0,
+  global_voice_volume numeric not null default 0.75,
+  global_voice_loop boolean not null default true,
   global_audio_track_id text not null default 'synth_piano_nocturne',
   global_audio_volume numeric not null default 0.45,
   global_audio_crossfade_ms integer not null default 1200,
@@ -45,6 +52,15 @@ create table if not exists public.site_settings (
   published_at timestamptz,
   updated_at timestamptz not null default now()
 );
+
+-- Idempotent migrations for existing Supabase projects
+alter table public.site_settings add column if not exists global_voice_enabled boolean not null default false;
+alter table public.site_settings add column if not exists global_voice_url text not null default '';
+alter table public.site_settings add column if not exists global_voice_title text not null default 'Our Story Voice';
+alter table public.site_settings add column if not exists global_voice_start_sec numeric not null default 0;
+alter table public.site_settings add column if not exists global_voice_end_sec numeric not null default 0;
+alter table public.site_settings add column if not exists global_voice_volume numeric not null default 0.75;
+alter table public.site_settings add column if not exists global_voice_loop boolean not null default true;
 
 create table if not exists public.scenes (
   id text primary key,
@@ -135,10 +151,13 @@ create table if not exists public.audio_tracks (
   fade_in_sec numeric not null default 1.5,
   fade_out_sec numeric not null default 2,
   start_offset_sec numeric not null default 0,
+  end_offset_sec numeric not null default 0,
   loop boolean not null default true,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
+
+alter table public.audio_tracks add column if not exists end_offset_sec numeric not null default 0;
 
 create table if not exists public.couple_bucket_list (
   id text primary key,

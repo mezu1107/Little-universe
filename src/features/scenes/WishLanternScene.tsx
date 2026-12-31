@@ -156,7 +156,7 @@ export function WishLanternScene({ scene, reducedMotion }: WishLanternSceneProps
           aria-hidden="true"
           animate={{ opacity: [0.22, 0.44, 0.22], scale: [1, 1.09, 1] }}
           transition={{ duration: 6.5, repeat: Infinity, ease: 'easeInOut' }}
-          className="pointer-events-none absolute left-1/2 top-[44%] -translate-x-1/2 -translate-y-1/2 w-[330px] h-[330px] rounded-full bg-[radial-gradient(circle,rgba(255,222,166,0.38)_0%,rgba(229,152,170,0.14)_48%,transparent_72%)]"
+          className="pointer-events-none absolute left-1/2 top-[44%] -translate-x-1/2 -translate-y-1/2 w-[330px] h-[330px] md:w-[560px] md:h-[560px] rounded-full bg-[radial-gradient(circle,rgba(255,222,166,0.38)_0%,rgba(229,152,170,0.14)_48%,transparent_72%)]"
         />
       )}
 
@@ -194,12 +194,12 @@ export function WishLanternScene({ scene, reducedMotion }: WishLanternSceneProps
         </motion.p>
         <motion.h2
           {...lineAnim(0.28)}
-          className="font-display-serif text-4xl text-[#fff9ee] tracking-wide drop-shadow-[0_2px_20px_rgba(0,0,0,0.5)]"
+          className="font-display-serif text-4xl md:text-5xl text-[#fff9ee] tracking-wide drop-shadow-[0_2px_20px_rgba(0,0,0,0.5)]"
         >
           {scene.title}
         </motion.h2>
         {scene.subtitle && (
-          <motion.p {...lineAnim(0.38)} className="text-xs text-[#ecd6a8]/90 mt-0.5">
+          <motion.p {...lineAnim(0.38)} className="text-xs md:text-sm text-[#ecd6a8]/90 mt-0.5">
             {scene.subtitle}
           </motion.p>
         )}
@@ -244,21 +244,23 @@ export function WishLanternScene({ scene, reducedMotion }: WishLanternSceneProps
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -8 }}
             transition={{ duration: 0.35 }}
-            className="relative z-10 w-full max-w-[336px] mx-auto flex flex-col gap-2.5"
+            className="relative z-10 w-full max-w-[336px] md:max-w-3xl mx-auto flex flex-col gap-2.5 md:gap-3"
           >
             {/* Opening dream banner */}
-            <div className="rounded-xl bg-[#08050d]/52 backdrop-blur-sm border border-[#d8b46e]/30 px-4 py-3 text-center">
+            <div className="rounded-xl bg-[#08050d]/52 backdrop-blur-sm border border-[#d8b46e]/30 px-4 md:px-6 py-3 md:py-4 text-center">
               <p className="inline-flex items-center gap-1 text-[10px] tracking-[0.2em] uppercase text-[#ecd6a8] mb-1">
                 <Sparkles className="w-3 h-3" />
                 My 2027 Dream
               </p>
-              <p className="font-display-serif text-lg text-[#fff9ee] leading-snug">
+              <p className="font-display-serif text-lg md:text-2xl text-[#fff9ee] leading-snug">
                 To begin our life together — hoping for our Nikah in 2027, InshaAllah.
               </p>
             </div>
 
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 md:gap-3">
             {PROMISES_2027.map((p, idx) => {
               const sealed = sealedPromises.includes(p.id);
+              const isLastOdd = PROMISES_2027.length % 2 === 1 && idx === PROMISES_2027.length - 1;
               return (
                 <motion.button
                   key={p.id}
@@ -267,7 +269,9 @@ export function WishLanternScene({ scene, reducedMotion }: WishLanternSceneProps
                   initial={isStill ? false : { opacity: 0, y: 12 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ duration: 0.45, delay: idx * 0.08 }}
-                  className={`w-full text-left rounded-xl px-3.5 py-2.5 backdrop-blur-sm border transition-all flex items-start gap-2.5 ${
+                  className={`w-full text-left rounded-xl px-3.5 py-2.5 md:px-4 md:py-3.5 backdrop-blur-sm border transition-all flex items-start gap-2.5 ${
+                    isLastOdd ? 'md:col-span-2' : ''
+                  } ${
                     sealed
                       ? 'bg-[#d8b46e]/18 border-[#ecd6a8]/65 shadow-[0_6px_22px_rgba(216,180,110,0.18)]'
                       : 'bg-[#08050d]/52 border-[#c7b4e8]/20 hover:border-[#d8b46e]/45'
@@ -283,18 +287,19 @@ export function WishLanternScene({ scene, reducedMotion }: WishLanternSceneProps
                     <Check className="w-3 h-3 stroke-[3]" />
                   </span>
                   <div className="min-w-0">
-                    <p className="text-[12.5px] font-medium text-[#fff9ee] leading-snug">
+                    <p className="text-[12.5px] md:text-sm font-medium text-[#fff9ee] leading-snug">
                       {p.title}
                     </p>
-                    <p className="text-[11px] text-[#f7f3f9]/72 leading-relaxed mt-0.5">
+                    <p className="text-[11px] md:text-xs text-[#f7f3f9]/72 leading-relaxed mt-0.5">
                       {p.detail}
                     </p>
                   </div>
                 </motion.button>
               );
             })}
+            </div>
 
-            <p className="text-[11px] text-[#fff3d6]/65 text-center mt-1">
+            <p className="text-[11px] md:text-xs text-[#fff3d6]/65 text-center mt-1">
               {sealedPromises.length === PROMISES_2027.length
                 ? 'Every promise sealed in gold. Here is to 2027.'
                 : 'Tap each promise to seal it with your heart'}
@@ -307,9 +312,9 @@ export function WishLanternScene({ scene, reducedMotion }: WishLanternSceneProps
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -8 }}
             transition={{ duration: 0.35 }}
-            className="relative z-10 flex flex-col items-center gap-3.5 max-w-[308px] mx-auto w-full my-auto"
+            className="relative z-10 flex flex-col items-center gap-3.5 max-w-[308px] md:max-w-xl mx-auto w-full my-auto"
           >
-            <div className="w-full flex flex-col gap-2.5 bg-[#08050d]/48 backdrop-blur-sm rounded-2xl px-5 py-4 border border-[#ecd6a8]/22 text-center">
+            <div className="w-full flex flex-col gap-2.5 bg-[#08050d]/48 backdrop-blur-sm rounded-2xl px-5 md:px-8 py-4 md:py-6 border border-[#ecd6a8]/22 text-center">
               {scene.lines.map((line, i) => (
                 <motion.p
                   key={`${scene.id}-l-${i}`}
@@ -366,7 +371,7 @@ export function WishLanternScene({ scene, reducedMotion }: WishLanternSceneProps
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, y: 12, scale: 0.95 }}
               onClick={(e) => e.stopPropagation()}
-              className="w-full max-w-[310px] rounded-2xl bg-[#130b1f] border border-[#d8b46e]/35 p-5 shadow-2xl flex flex-col gap-3"
+              className="w-full max-w-[310px] md:max-w-md rounded-2xl bg-[#130b1f] border border-[#d8b46e]/35 p-5 md:p-6 shadow-2xl flex flex-col gap-3"
             >
               <div className="flex items-center justify-between">
                 <h3 className="font-display-serif text-2xl text-[#ecd6a8]">Release a Wish</h3>

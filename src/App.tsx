@@ -9,6 +9,7 @@ import { CinematicPlayer } from './features/player/CinematicPlayer.tsx';
 import { buildDefaultPublicPayload } from './lib/defaultData.ts';
 import { ENV_CONFIG, isSupabaseConfigured } from './lib/envConfig.ts';
 import { showLocalLoveNotification } from './lib/notifications.ts';
+import { soundEngine } from './lib/soundEngine.ts';
 import { supabase } from './lib/supabase.ts';
 import {
   checkIsAdminUser,
@@ -99,6 +100,33 @@ export default function App() {
       void client.removeChannel(channel);
     };
   }, []);
+
+  // Configure persistent entire-website voice track (survives route & scene changes)
+  const activeVoiceSource = view === 'preview' && previewPayload ? previewPayload : publicData;
+  useEffect(() => {
+    void soundEngine.configureGlobalVoice({
+      enabled: Boolean(activeVoiceSource.globalVoiceEnabled),
+      url: activeVoiceSource.globalVoiceUrl || '',
+      title: activeVoiceSource.globalVoiceTitle || 'Our Story Voice',
+      startSec: Number(activeVoiceSource.globalVoiceStartSec || 0),
+      endSec: Number(activeVoiceSource.globalVoiceEndSec || 0),
+      volume: Number(activeVoiceSource.globalVoiceVolume ?? 0.75),
+      loop: activeVoiceSource.globalVoiceLoop !== false,
+    });
+  }, [
+    activeVoiceSource.globalVoiceEnabled,
+    activeVoiceSource.globalVoiceUrl,
+    activeVoiceSource.globalVoiceTitle,
+    activeVoiceSource.globalVoiceStartSec,
+    activeVoiceSource.globalVoiceEndSec,
+    activeVoiceSource.globalVoiceVolume,
+    activeVoiceSource.globalVoiceLoop,
+  ]);
+
+  // Suspend live global voice while editing/trimming inside /admin
+  useEffect(() => {
+    soundEngine.setGlobalVoiceAdminSuspended(view === 'admin');
+  }, [view]);
 
   // Supabase Auth listener
   useEffect(() => {

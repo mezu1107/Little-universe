@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Mic, Pause, Play, Volume2 } from 'lucide-react';
 import { isSafeMediaUrl } from '../lib/localMediaStore.ts';
+import { soundEngine } from '../lib/soundEngine.ts';
 
 interface VoiceNotePlayerProps {
   audioUrl?: string;
@@ -47,6 +48,9 @@ export function VoiceNotePlayer({
     setPlaying(false);
     setCurrentTime(0);
     setError('');
+    return () => {
+      soundEngine.setGlobalVoiceDucked(false);
+    };
   }, [audioUrl]);
 
   const togglePlay = () => {
@@ -55,10 +59,15 @@ export function VoiceNotePlayer({
     if (playing) {
       audioRef.current.pause();
       setPlaying(false);
+      soundEngine.setGlobalVoiceDucked(false);
     } else {
+      soundEngine.setGlobalVoiceDucked(true);
       void audioRef.current.play().then(
         () => setPlaying(true),
-        () => setError('Could not play this voice note. Check the audio link or upload an MP3 in Studio.')
+        () => {
+          soundEngine.setGlobalVoiceDucked(false);
+          setError('Could not play this voice note. Check the audio link or upload an MP3 in Studio.');
+        }
       );
     }
   };
@@ -81,6 +90,7 @@ export function VoiceNotePlayer({
           onEnded={() => {
             setPlaying(false);
             setCurrentTime(0);
+            soundEngine.setGlobalVoiceDucked(false);
           }}
         />
       )}

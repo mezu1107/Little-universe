@@ -14,6 +14,8 @@ import {
   Mic,
   Sparkles,
   Stars,
+  Volume2,
+  VolumeX,
   X,
 } from 'lucide-react';
 import { DualCityClocks } from '../../components/DualCityClocks.tsx';
@@ -25,6 +27,7 @@ import {
   requestNotificationPermission,
   showLocalLoveNotification,
 } from '../../lib/notifications.ts';
+import { soundEngine, type GlobalVoiceStatus } from '../../lib/soundEngine.ts';
 import { loadNotifications } from '../../services/universeService.ts';
 import type {
   LoveNotificationDoc,
@@ -78,9 +81,13 @@ export function MagicBoxPage({ data, onBackToFilm }: MagicBoxPageProps) {
   const [lightboxAsset, setLightboxAsset] = useState<MediaAssetDoc | null>(null);
   const [notifOpen, setNotifOpen] = useState(false);
   const [notifications, setNotifications] = useState<LoveNotificationDoc[]>([]);
+  const [voiceStatus, setVoiceStatus] = useState<GlobalVoiceStatus>(() =>
+    soundEngine.getGlobalVoiceStatus()
+  );
 
   useEffect(() => {
     void loadNotifications().then(setNotifications);
+    return soundEngine.subscribeGlobalVoice(setVoiceStatus);
   }, []);
 
   const handleEnableNotifications = async () => {
@@ -127,6 +134,21 @@ export function MagicBoxPage({ data, onBackToFilm }: MagicBoxPageProps) {
           </div>
 
           <div className="flex items-center gap-2">
+            {voiceStatus.enabled && voiceStatus.hasSource && (
+              <button
+                type="button"
+                onClick={() => soundEngine.toggleGlobalVoice()}
+                title={voiceStatus.playing ? 'Pause story voice' : 'Play story voice'}
+                aria-label={voiceStatus.playing ? 'Pause story voice' : 'Play story voice'}
+                className="w-9 h-9 rounded-full border border-[#d8b46e]/30 bg-[#d8b46e]/10 text-[#ecd6a8] hover:bg-[#d8b46e]/20 flex items-center justify-center transition-colors"
+              >
+                {voiceStatus.playing && !voiceStatus.muted ? (
+                  <Volume2 className="w-4 h-4" />
+                ) : (
+                  <VolumeX className="w-4 h-4" />
+                )}
+              </button>
+            )}
             <PWAInstallButton compact />
             <button
               type="button"

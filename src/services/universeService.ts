@@ -209,6 +209,7 @@ function mapAudioRow(r: Record<string, unknown>): AudioTrackDoc {
     fadeInSec: Number(r.fade_in_sec ?? 2),
     fadeOutSec: Number(r.fade_out_sec ?? 2),
     startOffsetSec: Number(r.start_offset_sec ?? 0),
+    endOffsetSec: Number(r.end_offset_sec ?? 0),
     loop: r.loop !== false,
     createdAt: r.created_at ? String(r.created_at) : null,
     updatedAt: r.updated_at ? String(r.updated_at) : null,
@@ -273,6 +274,13 @@ export function workspaceToPayload(ws: FullWorkspaceData): PublicPublishedPayloa
     voiceNoteUrl: ws.project.voiceNoteUrl || '',
     voiceNoteTitle: ws.project.voiceNoteTitle || 'A Midnight Note for Ashu',
     scratchSecretText: ws.project.scratchSecretText || '',
+    globalVoiceEnabled: Boolean(ws.project.globalVoiceEnabled),
+    globalVoiceUrl: ws.project.globalVoiceUrl || '',
+    globalVoiceTitle: ws.project.globalVoiceTitle || 'Our Story Voice',
+    globalVoiceStartSec: Number(ws.project.globalVoiceStartSec ?? 0),
+    globalVoiceEndSec: Number(ws.project.globalVoiceEndSec ?? 0),
+    globalVoiceVolume: Number(ws.project.globalVoiceVolume ?? 0.75),
+    globalVoiceLoop: ws.project.globalVoiceLoop !== false,
     globalAudioTrackId: ws.project.globalAudioTrackId,
     globalAudioVolume: ws.project.globalAudioVolume,
     globalAudioCrossfadeMs: ws.project.globalAudioCrossfadeMs,
@@ -343,6 +351,13 @@ export async function loadPublicPublishedSite(): Promise<{
             voiceNoteUrl: String(s.voice_note_url || ''),
             voiceNoteTitle: String(s.voice_note_title || 'A Midnight Note for Ashu'),
             scratchSecretText: String(s.scratch_secret_text || ''),
+            globalVoiceEnabled: Boolean(s.global_voice_enabled),
+            globalVoiceUrl: String(s.global_voice_url || ''),
+            globalVoiceTitle: String(s.global_voice_title || 'Our Story Voice'),
+            globalVoiceStartSec: Number(s.global_voice_start_sec ?? 0),
+            globalVoiceEndSec: Number(s.global_voice_end_sec ?? 0),
+            globalVoiceVolume: Number(s.global_voice_volume ?? 0.75),
+            globalVoiceLoop: s.global_voice_loop !== false,
             globalAudioTrackId: String(s.global_audio_track_id || defaults.globalAudioTrackId),
             globalAudioVolume: Number(s.global_audio_volume ?? 0.45),
             globalAudioCrossfadeMs: Number(s.global_audio_crossfade_ms ?? 1200),
@@ -405,6 +420,13 @@ export async function loadWorkspace(projectId = DEFAULT_PROJECT_ID): Promise<Ful
     voiceNoteUrl: String(s.voice_note_url || ''),
     voiceNoteTitle: String(s.voice_note_title || 'A Midnight Note for Ashu'),
     scratchSecretText: String(s.scratch_secret_text || ''),
+    globalVoiceEnabled: Boolean(s.global_voice_enabled),
+    globalVoiceUrl: String(s.global_voice_url || ''),
+    globalVoiceTitle: String(s.global_voice_title || 'Our Story Voice'),
+    globalVoiceStartSec: Number(s.global_voice_start_sec ?? 0),
+    globalVoiceEndSec: Number(s.global_voice_end_sec ?? 0),
+    globalVoiceVolume: Number(s.global_voice_volume ?? 0.75),
+    globalVoiceLoop: s.global_voice_loop !== false,
     globalAudioTrackId: String(s.global_audio_track_id || defaults.globalAudioTrackId),
     globalAudioVolume: Number(s.global_audio_volume ?? 0.45),
     globalAudioCrossfadeMs: Number(s.global_audio_crossfade_ms ?? 1200),
@@ -463,6 +485,13 @@ export async function updateProjectSettings(
   if (patch.voiceNoteUrl !== undefined) dbPatch.voice_note_url = patch.voiceNoteUrl;
   if (patch.voiceNoteTitle !== undefined) dbPatch.voice_note_title = patch.voiceNoteTitle;
   if (patch.scratchSecretText !== undefined) dbPatch.scratch_secret_text = patch.scratchSecretText;
+  if (patch.globalVoiceEnabled !== undefined) dbPatch.global_voice_enabled = patch.globalVoiceEnabled;
+  if (patch.globalVoiceUrl !== undefined) dbPatch.global_voice_url = patch.globalVoiceUrl;
+  if (patch.globalVoiceTitle !== undefined) dbPatch.global_voice_title = patch.globalVoiceTitle;
+  if (patch.globalVoiceStartSec !== undefined) dbPatch.global_voice_start_sec = Math.max(0, Number(patch.globalVoiceStartSec) || 0);
+  if (patch.globalVoiceEndSec !== undefined) dbPatch.global_voice_end_sec = Math.max(0, Number(patch.globalVoiceEndSec) || 0);
+  if (patch.globalVoiceVolume !== undefined) dbPatch.global_voice_volume = Math.max(0, Math.min(1, Number(patch.globalVoiceVolume ?? 0.75)));
+  if (patch.globalVoiceLoop !== undefined) dbPatch.global_voice_loop = patch.globalVoiceLoop;
   if (patch.globalAudioTrackId !== undefined) dbPatch.global_audio_track_id = patch.globalAudioTrackId;
   if (patch.globalAudioVolume !== undefined) dbPatch.global_audio_volume = patch.globalAudioVolume;
   if (patch.globalAudioCrossfadeMs !== undefined) dbPatch.global_audio_crossfade_ms = patch.globalAudioCrossfadeMs;
@@ -814,6 +843,103 @@ export async function updateMediaAsset(asset: MediaAssetDoc): Promise<void> {
   if (error) throw new Error(error.message);
 }
 
+export interface AiMediaPlacement {
+  mediaId: string;
+  sceneIds: string[];
+  memoryIds: string[];
+  location: string;
+  caption: string;
+  dateLabel: string;
+  tags: string[];
+  reason: string;
+}
+
+export async function applyAiMediaAssignments(
+  assignments: AiMediaPlacement[],
+  media: MediaAssetDoc[],
+  scenes: SceneDoc[],
+  memories: MemoryDoc[]
+): Promise<{ updatedMedia: number; updatedScenes: number; updatedMemories: number }> {
+  const sceneMap = new Map(scenes.map((s) => [s.id, { ...s, mediaIds: [...(s.mediaIds || [])] }]));
+  const memoryMap = new Map(memories.map((m) => [m.id, { ...m, mediaIds: [...(m.mediaIds || [])] }]));
+  const mediaMap = new Map(media.map((m) => [m.id, { ...m }]));
+
+  const touchedScenes = new Set<string>();
+  const touchedMemories = new Set<string>();
+  const touchedMedia: MediaAssetDoc[] = [];
+
+  for (const a of assignments) {
+    const asset = mediaMap.get(a.mediaId);
+    if (!asset) continue;
+
+    const mergedTags = Array.from(new Set([...(asset.tags || []), ...(a.tags || [])])).slice(0, 12);
+    const nextAsset: MediaAssetDoc = {
+      ...asset,
+      location: a.location || asset.location,
+      caption: asset.caption?.trim() ? asset.caption : a.caption || asset.caption,
+      dateLabel: asset.dateLabel?.trim() ? asset.dateLabel : a.dateLabel || asset.dateLabel,
+      altText: asset.altText?.trim() && asset.altText !== asset.fileName ? asset.altText : a.caption || asset.altText,
+      tags: mergedTags,
+      updatedAt: new Date().toISOString(),
+    };
+    mediaMap.set(a.mediaId, nextAsset);
+    touchedMedia.push(nextAsset);
+
+    for (const sid of a.sceneIds || []) {
+      const sc = sceneMap.get(sid);
+      if (sc && !sc.mediaIds.includes(a.mediaId)) {
+        sc.mediaIds.push(a.mediaId);
+        touchedScenes.add(sid);
+      }
+    }
+
+    for (const mid of a.memoryIds || []) {
+      const mem = memoryMap.get(mid);
+      if (mem && !mem.mediaIds.includes(a.mediaId)) {
+        mem.mediaIds.push(a.mediaId);
+        touchedMemories.add(mid);
+      }
+    }
+  }
+
+  if (!isSupabaseConfigured() || !supabase) {
+    const ws = loadLocalWorkspace();
+    ws.media = ws.media.map((m) => mediaMap.get(m.id) || m);
+    ws.scenes = ws.scenes.map((s) => sceneMap.get(s.id) || s);
+    ws.memories = ws.memories.map((m) => memoryMap.get(m.id) || m);
+    saveLocalWorkspace(ws);
+    return {
+      updatedMedia: touchedMedia.length,
+      updatedScenes: touchedScenes.size,
+      updatedMemories: touchedMemories.size,
+    };
+  }
+
+  await Promise.all([
+    ...touchedMedia.map((asset) => updateMediaAsset(asset)),
+    ...Array.from(touchedScenes).map((sid) => {
+      const sc = sceneMap.get(sid)!;
+      return supabase!
+        .from('scenes')
+        .update({ media_ids: sc.mediaIds, updated_at: new Date().toISOString() })
+        .eq('id', sid);
+    }),
+    ...Array.from(touchedMemories).map((mid) => {
+      const mem = memoryMap.get(mid)!;
+      return supabase!
+        .from('memories')
+        .update({ media_ids: mem.mediaIds, updated_at: new Date().toISOString() })
+        .eq('id', mid);
+    }),
+  ]);
+
+  return {
+    updatedMedia: touchedMedia.length,
+    updatedScenes: touchedScenes.size,
+    updatedMemories: touchedMemories.size,
+  };
+}
+
 export async function deleteMediaAsset(asset: MediaAssetDoc): Promise<void> {
   if (asset.storageProvider === 'local') {
     await deleteLocalMediaBlob(asset.id);
@@ -906,6 +1032,8 @@ export async function uploadAudioTrack(
       volume: track.volume,
       fade_in_sec: track.fadeInSec,
       fade_out_sec: track.fadeOutSec,
+      start_offset_sec: track.startOffsetSec || 0,
+      end_offset_sec: track.endOffsetSec || 0,
       loop: track.loop,
     });
   } else {
@@ -932,6 +1060,8 @@ export async function updateAudioTrack(track: AudioTrackDoc): Promise<void> {
       volume: track.volume,
       fade_in_sec: track.fadeInSec,
       fade_out_sec: track.fadeOutSec,
+      start_offset_sec: track.startOffsetSec || 0,
+      end_offset_sec: track.endOffsetSec || 0,
       loop: track.loop,
       updated_at: new Date().toISOString(),
     })

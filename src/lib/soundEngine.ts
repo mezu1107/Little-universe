@@ -5,6 +5,31 @@
 import type { AudioTrackDoc } from '../types/universe.ts';
 import { resolveMediaUrl } from './localMediaStore.ts';
 
+export interface GlobalVoiceConfig {
+  enabled: boolean;
+  url: string;
+  title: string;
+  startSec: number;
+  endSec: number; // 0 means play until natural track end
+  volume: number; // 0..1
+  loop: boolean;
+}
+
+export interface GlobalVoiceStatus {
+  enabled: boolean;
+  hasSource: boolean;
+  playing: boolean;
+  waitingForGesture: boolean;
+  muted: boolean;
+  title: string;
+  currentTime: number;
+  startSec: number;
+  endSec: number;
+  durationSec: number;
+}
+
+type VoiceListener = (status: GlobalVoiceStatus) => void;
+
 class UniverseSoundEngine {
   private ctx: AudioContext | null = null;
   private masterGain: GainNode | null = null;
@@ -12,15 +37,41 @@ class UniverseSoundEngine {
   private activeTrackId = '';
   private activeMode: 'none' | 'synth' | 'html' = 'none';
   private htmlAudio: HTMLAudioElement | null = null;
+  private trackTrimTimer: number | null = null;
   private muted = false;
   private volume = 0.45;
   private stepIdx = 0;
+
+  // Persistent Global Project Voice (plays continuously across the whole website)
+  private globalVoiceConfig: GlobalVoiceConfig = {
+    enabled: false,
+    url: '',
+    title: 'Our Story Voice',
+    startSec: 0,
+    endSec: 0,
+    volume: 0.75,
+    loop: true,
+  };
+  private globalVoiceAudio: HTMLAudioElement | null = null;
+  private globalVoiceResolvedUrl = '';
+  private globalVoicePlaying = false;
+  private globalVoiceWaitingForGesture = false;
+  private globalVoicePausedByUser = false;
+  private globalVoiceSuspendedForAdmin = false;
+  private globalVoiceDucked = false;
+  private globalVoiceDuration = 0;
+  private globalVoiceTimer: number | null = null;
+  private gestureListenersAttached = false;
+  private voiceListeners = new Set<VoiceListener>();
+  private loadingVoicePromise: Promise<void> | null = null;
 
   private ensureContext(): AudioContext | null {
     if (typeof window === 'undefined') return null;
     try {
       if (!this.ctx) {
-        const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+        const AudioCtx =
+          window.AudioContext ||
+          (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
         if (!AudioCtx) return null;
         this.ctx = new AudioCtx();
         this.masterGain = this.ctx.createGain();
@@ -38,6 +89,333 @@ class UniverseSoundEngine {
 
   public unlock() {
     this.ensureContext();
+    if (
+      this.isGlobalVoiceActive() &&
+      !this.globalVoiceSuspendedForAdmin &&
+      !this.globalVoicePausedByUser &&
+      !this.globalVoiceDucked &&
+      !this.globalVoicePlaying
+    ) {
+      void this.startGlobalVoice();
+    }
+  }
+
+  public isGlobalVoiceActive(): boolean {
+    return Boolean(this.globalVoiceConfig.enabled && this.globalVoiceConfig.url.trim());
+  }
+
+  public getGlobalVoiceStatus(): GlobalVoiceStatus {
+    return {
+      enabled: this.globalVoiceConfig.enabled,
+      hasSource: Boolean(this.globalVoiceConfig.url.trim()),
+      playing: this.globalVoicePlaying,
+      waitingForGesture: this.globalVoiceWaitingForGesture,
+      muted: this.muted,
+      title: this.globalVoiceConfig.title || 'Our Story Voice',
+      currentTime: this.globalVoiceAudio?.currentTime ?? this.globalVoiceConfig.startSec ?? 0,
+      startSec: Math.max(0, this.globalVoiceConfig.startSec || 0),
+      endSec: Math.max(0, this.globalVoiceConfig.endSec || 0),
+      durationSec: this.globalVoiceDuration,
+    };
+  }
+
+  public subscribeGlobalVoice(listener: VoiceListener): () => void {
+    this.voiceListeners.add(listener);
+    listener(this.getGlobalVoiceStatus());
+    return () => {
+      this.voiceListeners.delete(listener);
+    };
+  }
+
+  private emitVoiceStatus() {
+    const status = this.getGlobalVoiceStatus();
+    this.voiceListeners.forEach((cb) => cb(status));
+  }
+
+  private handleFirstGesture = () => {
+    this.detachGestureListeners();
+    this.ensureContext();
+    if (
+      this.isGlobalVoiceActive() &&
+      !this.globalVoiceSuspendedForAdmin &&
+      !this.globalVoicePausedByUser &&
+      !this.globalVoiceDucked
+    ) {
+      void this.startGlobalVoice();
+    }
+  };
+
+  private attachGestureListeners() {
+    if (typeof window === 'undefined' || this.gestureListenersAttached) return;
+    this.gestureListenersAttached = true;
+    window.addEventListener('pointerdown', this.handleFirstGesture, { passive: true });
+    window.addEventListener('keydown', this.handleFirstGesture, { passive: true });
+  }
+
+  private detachGestureListeners() {
+    if (typeof window === 'undefined' || !this.gestureListenersAttached) return;
+    this.gestureListenersAttached = false;
+    window.removeEventListener('pointerdown', this.handleFirstGesture);
+    window.removeEventListener('keydown', this.handleFirstGesture);
+  }
+
+  private clearGlobalVoiceTimer() {
+    if (this.globalVoiceTimer !== null) {
+      window.clearInterval(this.globalVoiceTimer);
+      this.globalVoiceTimer = null;
+    }
+  }
+
+  private startGlobalVoiceMonitor() {
+    this.clearGlobalVoiceTimer();
+    this.globalVoiceTimer = window.setInterval(() => {
+      const audio = this.globalVoiceAudio;
+      if (!audio) return;
+      const start = Math.max(0, this.globalVoiceConfig.startSec || 0);
+      const end = Math.max(0, this.globalVoiceConfig.endSec || 0);
+      if (end > start && audio.currentTime >= end - 0.04) {
+        if (this.globalVoiceConfig.loop) {
+          audio.currentTime = start;
+          if (audio.paused && !this.globalVoicePausedByUser && !this.globalVoiceDucked) {
+            void audio.play().catch(() => {});
+          }
+        } else {
+          audio.pause();
+          audio.currentTime = start;
+          this.globalVoicePlaying = false;
+          this.globalVoicePausedByUser = true;
+        }
+      }
+      this.emitVoiceStatus();
+    }, 80);
+  }
+
+  public async configureGlobalVoice(config: GlobalVoiceConfig) {
+    const prev = this.globalVoiceConfig;
+    const urlChanged = prev.url.trim() !== config.url.trim();
+    const trimStartChanged = Math.abs((prev.startSec || 0) - (config.startSec || 0)) > 0.05;
+    const enabledChanged = prev.enabled !== config.enabled;
+
+    this.globalVoiceConfig = {
+      enabled: Boolean(config.enabled),
+      url: (config.url || '').trim(),
+      title: (config.title || 'Our Story Voice').trim(),
+      startSec: Math.max(0, Number(config.startSec) || 0),
+      endSec: Math.max(0, Number(config.endSec) || 0),
+      volume: Math.max(0, Math.min(1, Number(config.volume ?? 0.75))),
+      loop: config.loop !== false,
+    };
+
+    if (!this.isGlobalVoiceActive()) {
+      this.destroyGlobalVoiceAudio();
+      this.detachGestureListeners();
+      this.emitVoiceStatus();
+      return;
+    }
+
+    // Silence any per-scene background track so the global voice owns the soundtrack cleanly
+    this.stop();
+
+    if (urlChanged) {
+      this.destroyGlobalVoiceAudio();
+      this.globalVoicePausedByUser = false;
+    }
+
+    if (this.globalVoiceAudio) {
+      this.globalVoiceAudio.muted = this.muted;
+      this.globalVoiceAudio.volume = this.muted ? 0 : this.globalVoiceConfig.volume;
+      if (trimStartChanged) {
+        const start = this.globalVoiceConfig.startSec;
+        const end = this.globalVoiceConfig.endSec;
+        if (
+          this.globalVoiceAudio.currentTime < start ||
+          (end > start && this.globalVoiceAudio.currentTime >= end)
+        ) {
+          this.globalVoiceAudio.currentTime = start;
+        }
+      }
+    }
+
+    if (
+      !this.globalVoiceSuspendedForAdmin &&
+      !this.globalVoicePausedByUser &&
+      !this.globalVoiceDucked &&
+      (urlChanged || enabledChanged || !this.globalVoicePlaying)
+    ) {
+      await this.startGlobalVoice();
+    } else {
+      this.emitVoiceStatus();
+    }
+  }
+
+  public setGlobalVoiceAdminSuspended(suspended: boolean) {
+    this.globalVoiceSuspendedForAdmin = suspended;
+    if (suspended) {
+      if (this.globalVoiceAudio && !this.globalVoiceAudio.paused) {
+        this.globalVoiceAudio.pause();
+      }
+      this.globalVoicePlaying = false;
+      this.clearGlobalVoiceTimer();
+      this.detachGestureListeners();
+      this.emitVoiceStatus();
+    } else if (
+      this.isGlobalVoiceActive() &&
+      !this.globalVoicePausedByUser &&
+      !this.globalVoiceDucked
+    ) {
+      void this.startGlobalVoice();
+    }
+  }
+
+  public setGlobalVoiceDucked(ducked: boolean) {
+    this.globalVoiceDucked = ducked;
+    if (!this.isGlobalVoiceActive()) return;
+    if (ducked) {
+      if (this.globalVoiceAudio && !this.globalVoiceAudio.paused) {
+        this.globalVoiceAudio.pause();
+      }
+      this.globalVoicePlaying = false;
+      this.emitVoiceStatus();
+    } else if (!this.globalVoiceSuspendedForAdmin && !this.globalVoicePausedByUser) {
+      void this.startGlobalVoice();
+    }
+  }
+
+  public async startGlobalVoice(restartFromTrimStart = false) {
+    if (!this.isGlobalVoiceActive() || this.globalVoiceSuspendedForAdmin) return;
+    if (this.loadingVoicePromise) {
+      await this.loadingVoicePromise;
+      return;
+    }
+
+    this.stop(); // Never overlap with per-scene background tracks
+
+    this.loadingVoicePromise = (async () => {
+      try {
+        if (!this.globalVoiceAudio) {
+          const resolved = await resolveMediaUrl(this.globalVoiceConfig.url);
+          if (!resolved) return;
+          this.globalVoiceResolvedUrl = resolved;
+          const audio = new Audio(resolved);
+          audio.preload = 'auto';
+          audio.addEventListener('loadedmetadata', () => {
+            this.globalVoiceDuration = Number.isFinite(audio.duration) ? audio.duration : 0;
+            const start = this.globalVoiceConfig.startSec;
+            if (start > 0 && audio.currentTime < start) {
+              try {
+                audio.currentTime = Math.min(start, Math.max(0, (audio.duration || start) - 0.1));
+              } catch {
+                // Ignore seek error before canplay
+              }
+            }
+            this.emitVoiceStatus();
+          });
+          audio.addEventListener('ended', () => {
+            const start = this.globalVoiceConfig.startSec;
+            if (this.globalVoiceConfig.loop) {
+              audio.currentTime = start;
+              void audio.play().catch(() => {});
+            } else {
+              this.globalVoicePlaying = false;
+              this.globalVoicePausedByUser = true;
+              this.emitVoiceStatus();
+            }
+          });
+          audio.addEventListener('error', () => {
+            this.globalVoicePlaying = false;
+            this.globalVoiceWaitingForGesture = false;
+            this.emitVoiceStatus();
+          });
+          this.globalVoiceAudio = audio;
+        } else if (
+          this.globalVoiceResolvedUrl &&
+          !this.globalVoiceConfig.url.startsWith('local://') &&
+          this.globalVoiceResolvedUrl !== this.globalVoiceConfig.url
+        ) {
+          this.destroyGlobalVoiceAudio();
+          return;
+        }
+
+        const audio = this.globalVoiceAudio;
+        if (!audio) return;
+
+        audio.muted = this.muted;
+        audio.volume = this.muted ? 0 : this.globalVoiceConfig.volume;
+
+        const start = Math.max(0, this.globalVoiceConfig.startSec || 0);
+        const end = Math.max(0, this.globalVoiceConfig.endSec || 0);
+        if (restartFromTrimStart || audio.currentTime < start || (end > start && audio.currentTime >= end)) {
+          try {
+            audio.currentTime = start;
+          } catch {
+            // Will apply on loadedmetadata
+          }
+        }
+
+        this.globalVoicePausedByUser = false;
+        this.globalVoiceDucked = false;
+
+        try {
+          await audio.play();
+          this.globalVoicePlaying = true;
+          this.globalVoiceWaitingForGesture = false;
+          this.detachGestureListeners();
+          this.startGlobalVoiceMonitor();
+        } catch {
+          // Browser blocked autoplay until first user gesture
+          this.globalVoicePlaying = false;
+          this.globalVoiceWaitingForGesture = true;
+          this.attachGestureListeners();
+        }
+        this.emitVoiceStatus();
+      } finally {
+        this.loadingVoicePromise = null;
+      }
+    })();
+
+    await this.loadingVoicePromise;
+  }
+
+  public pauseGlobalVoice() {
+    this.globalVoicePausedByUser = true;
+    this.globalVoiceWaitingForGesture = false;
+    this.detachGestureListeners();
+    if (this.globalVoiceAudio) {
+      try {
+        this.globalVoiceAudio.pause();
+      } catch {
+        // Ignore
+      }
+    }
+    this.globalVoicePlaying = false;
+    this.clearGlobalVoiceTimer();
+    this.emitVoiceStatus();
+  }
+
+  public toggleGlobalVoice() {
+    if (!this.isGlobalVoiceActive()) return;
+    if (this.globalVoicePlaying) {
+      this.pauseGlobalVoice();
+    } else {
+      void this.startGlobalVoice();
+    }
+  }
+
+  private destroyGlobalVoiceAudio() {
+    this.clearGlobalVoiceTimer();
+    if (this.globalVoiceAudio) {
+      try {
+        this.globalVoiceAudio.pause();
+        this.globalVoiceAudio.src = '';
+      } catch {
+        // Ignore
+      }
+      this.globalVoiceAudio = null;
+    }
+    this.globalVoiceResolvedUrl = '';
+    this.globalVoicePlaying = false;
+    this.globalVoiceWaitingForGesture = false;
+    this.globalVoiceDuration = 0;
   }
 
   public setMuted(muted: boolean) {
@@ -48,6 +426,11 @@ class UniverseSoundEngine {
     if (this.htmlAudio) {
       this.htmlAudio.muted = muted;
     }
+    if (this.globalVoiceAudio) {
+      this.globalVoiceAudio.muted = muted;
+      this.globalVoiceAudio.volume = muted ? 0 : this.globalVoiceConfig.volume;
+    }
+    this.emitVoiceStatus();
   }
 
   public setVolume(vol: number) {
@@ -58,12 +441,19 @@ class UniverseSoundEngine {
     if (this.htmlAudio) {
       this.htmlAudio.volume = this.volume;
     }
+    if (this.globalVoiceAudio && !this.muted) {
+      this.globalVoiceAudio.volume = this.volume;
+    }
   }
 
   public stop() {
     if (this.synthTimer !== null) {
       window.clearInterval(this.synthTimer);
       this.synthTimer = null;
+    }
+    if (this.trackTrimTimer !== null) {
+      window.clearInterval(this.trackTrimTimer);
+      this.trackTrimTimer = null;
     }
     if (this.htmlAudio) {
       try {
@@ -77,7 +467,16 @@ class UniverseSoundEngine {
     this.activeTrackId = '';
   }
 
-  public async playTrack(track: AudioTrackDoc | null | undefined, volumeOverride?: number) {
+  public async playTrack(
+    track: AudioTrackDoc | null | undefined,
+    volumeOverride?: number,
+    options?: { force?: boolean }
+  ) {
+    // When global continuous voice is active (and we're not previewing in Admin Studio), keep it uninterrupted
+    if (this.isGlobalVoiceActive() && !options?.force) {
+      this.stop();
+      return;
+    }
     if (!track) {
       this.stop();
       return;
@@ -100,15 +499,46 @@ class UniverseSoundEngine {
       const resolvedUrl = await resolveMediaUrl(track.url);
       if (!resolvedUrl) return;
       const audio = new Audio(resolvedUrl);
-      audio.loop = track.loop;
+      const startSec = Math.max(0, track.startOffsetSec || 0);
+      const endSec = Math.max(0, track.endOffsetSec || 0);
+      audio.loop = endSec > startSec ? false : track.loop;
       audio.muted = this.muted;
       audio.volume = 0;
-      if (track.startOffsetSec > 0) {
-        audio.currentTime = track.startOffsetSec;
+      if (startSec > 0) {
+        audio.addEventListener(
+          'loadedmetadata',
+          () => {
+            try {
+              audio.currentTime = startSec;
+            } catch {
+              // Ignore
+            }
+          },
+          { once: true }
+        );
+        try {
+          audio.currentTime = startSec;
+        } catch {
+          // Will apply on loadedmetadata
+        }
       }
       this.htmlAudio = audio;
       this.activeMode = 'html';
       await audio.play();
+
+      if (endSec > startSec) {
+        this.trackTrimTimer = window.setInterval(() => {
+          if (!this.htmlAudio || this.htmlAudio !== audio) return;
+          if (audio.currentTime >= endSec - 0.04) {
+            if (track.loop) {
+              audio.currentTime = startSec;
+            } else {
+              this.stop();
+            }
+          }
+        }, 80);
+      }
+
       // Gentle fade-in
       const fadeMs = Math.max(200, (track.fadeInSec || 1.2) * 1000);
       const start = performance.now();
